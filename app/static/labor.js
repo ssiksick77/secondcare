@@ -40,8 +40,8 @@ const LABOR_FORMS = {
     { k: "인건비예산", type: "num", hint: "비우면 예산 미입력 (잔액 계산 제외)" }, { k: "비고", type: "text", cls: "mid" },
   ],
   labor: () => [
-    { k: "지급구분", type: "select", opts: ["지급", "미지급"], req: true, hint: "미지급: 내부 인원의 계상률만 기록 (금액 합계·확정 제외)" },
-    { k: "이름", type: "select", opts: peopleNames(unpaidMode() ? "내부" : null), req: true },
+    { k: "지급구분", type: "select", opts: ["지급", "미지급"], req: true, hint: "미지급: 계상률만 기록 (금액 합계·확정 제외)" },
+    { k: "이름", type: "select", opts: peopleNames(), req: true },
     { k: "귀속월", type: "month", req: true, hint: "급여가 발생한 달" }, { k: "지급월", type: "month", req: true },
     { k: "지급처", type: "select", opts: payeeOptions(), req: true, hint: "재원코드 또는 외부 지급처" },
     { k: "금액", type: "num", req: true, focus: true }, { k: "계상률", type: "text" }, { k: "비고", type: "text" },
@@ -83,10 +83,10 @@ function closedMonth() { const y = laborYear(), now = new Date(); return y === S
 const monthsOf = y => Array.from({ length: 12 }, (_, i) => `${y}-${String(i + 1).padStart(2, "0")}`);
 const addMonth = (ym, n) => { let y = +ym.slice(0, 4), m = +ym.slice(5, 7) + n; while (m > 12) { m -= 12; y++; } while (m < 1) { m += 12; y--; } return `${y}-${String(m).padStart(2, "0")}`; };
 // 이름 선택 목록: 숨긴 인원은 빼고 가나다순 (2026-10-20)
-// 지급구분: 미지급 = 내부 인원의 계상률만 기록 (금액 합계·확정 제외). 지급 원장 하위 탭이 FILTERS.labor.지급구분 으로 가른다 (2026-11-06)
+// 지급구분: 미지급 = 계상률만 기록 (금액 합계·확정 제외). 내부·외부·기타 인원 모두 가능 (2026-11-30, 이전에는 내부만). 지급 원장 하위 탭이 FILTERS.labor.지급구분 으로 가른다 (2026-11-06)
 const unpaidMode = () => FILTERS.labor["지급구분"] === "미지급";
 const paidLabor = () => DATA.labor.filter(r => r["지급구분"] !== "미지급");
-const peopleNames = (kind) => DATA.people.filter(p => p["숨김"] !== "Y" && (!kind || p["인건비구분"] === kind)).map(p => p["이름"]).sort((a, b) => String(a).localeCompare(String(b), "ko"));
+const peopleNames = () => DATA.people.filter(p => p["숨김"] !== "Y").map(p => p["이름"]).sort((a, b) => String(a).localeCompare(String(b), "ko"));
 const payeeOptions = () => [...DATA.funds.map(f => f["재원코드"]), ...DATA.payee.map(p => p["지급처코드"])];
 function payeeName(code) { const f = DATA.funds.find(x => x["재원코드"] === code); if (f) return f["과제명"] || ""; const p = DATA.payee.find(x => x["지급처코드"] === code); return p ? (p["지급처명"] || "") : "(미등록)"; }
 function laborBudget(code) {
@@ -376,7 +376,7 @@ $$("#labor-plan, #labor-rate").forEach(t => t.addEventListener("keydown", e => {
 const BULK = { unpaid: false };  // 지급 원장의 미지급 하위 탭에서 열면 미지급 건을 만든다 (2026-11-06)
 function openBulk(unpaid = false) {
   const d = $("#dlg-bulk"); BULK.unpaid = unpaid;
-  const names = peopleNames(unpaid ? "내부" : null);
+  const names = peopleNames();
   $("#bulk-title").textContent = unpaid ? "기간 일괄 생성 (미지급)" : "기간 일괄 생성";
   setOptions($("#bulk-name"), ["", ...names], ["(선택)", ...names]);
   $("#bulk-name").value = ""; $("#bulk-from").value = curMonth(); $("#bulk-to").value = `${laborYear()}-12`; $("#bulk-memo").value = "";

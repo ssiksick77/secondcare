@@ -1949,7 +1949,7 @@ def _validate(kind: str, rec: dict, existing: dict | None = None):
             if not 0 <= rate <= 100:
                 raise ValueError("계상률은 0~100 사이여야 합니다.")
             rec["계상률"] = int(rate) if rate.is_integer() else rate
-        rec["지급구분"] = rec.get("지급구분") or "지급"  # 미지급 = 내부 인원의 계상률만 기록, 금액 합계·확정 제외 (2026-11-06)
+        rec["지급구분"] = rec.get("지급구분") or "지급"  # 미지급 = 계상률만 기록, 금액 합계·확정 제외 (2026-11-06). 인원 구분 무관 (2026-11-30, 이전에는 화면이 내부만 허용)
         if rec["지급구분"] not in ("지급", "미지급"):
             raise ValueError("지급구분은 지급/미지급 중 하나여야 합니다.")
         rec["상태"] = rec.get("상태") or "예정"
