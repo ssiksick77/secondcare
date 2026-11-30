@@ -603,9 +603,9 @@ function renderDashboard() {
     if (!any) return;
     body += block(f, useItems.map(i => { const c = m[f][i]; return (c.b || c.sa || c.p) ? c : null; }), ft);
   });
-  if (funds.length > 1 || poolFunds.length) {  // 전체 합계 블록
+  if (funds.length > 1 || poolFunds.length) {  // 전체 합계 블록: 화면에서는 표의 첫 블록 (스크롤 없이 읽는다), CSV 에서는 마지막 줄
     const cols = useItems.map(i => { const c = cell(); funds.forEach(f => add(c, m[f][i])); return c; });
-    if (tot.b || tot.sa || tot.p) body += block("합계", cols, tot);  // tot = 전체 예산목 + 공금 (요약 문장과 같은 셀)
+    if (tot.b || tot.sa || tot.p) body = block("합계", cols, tot) + body;  // tot = 전체 예산목 + 공금 (요약 문장과 같은 셀)
   }
   DASH_COLS = ["재원", "항목", ...useItems, "합계"];
   $("#dash-table").closest(".table-wrap").classList.toggle("empty", !body);

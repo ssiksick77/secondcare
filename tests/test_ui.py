@@ -229,6 +229,12 @@ def main() -> int:
             kpi_b:n((rep.match(/<tr class="total"><th>합계<\/th><td class="num">([0-9,]+)</)||[])[1])};})()""")
         ck(f"대시보드: 합계 일치 (요약·표·CSV·인쇄) {tot}", tot["note_b"] and len({tot["note_b"], tot["tbl_b"], tot["csv_b"], tot["rep_b"], tot["kpi_b"]}) == 1
            and len({tot["note_a"], tot["tbl_a"], tot["csv_a"], tot["rep_a"]}) == 1)
+        # 배치: 합계 블록이 표의 첫 블록, 표 안 세로 스크롤 없음(페이지만 스크롤), 차트·적립금 표는 집행 현황 표 아래
+        lay = pg.evaluate("""(()=>{const t=document.querySelector('#dash-table'), w=t.closest('.table-wrap');
+          return {first:t.tBodies[0].rows[0].cells[0].textContent.trim(), inner:w.scrollHeight-w.clientHeight,
+            below:!!(t.compareDocumentPosition(document.querySelector('#dash-chart'))&4) && !!(t.compareDocumentPosition(document.querySelector('#dash-deposit'))&4),
+            csvLast:DASH_ROWS[DASH_ROWS.length-1][0]};})()""")
+        ck(f"대시보드 배치: 합계 블록 맨 위·이중 스크롤 없음·차트는 표 아래 {lay}", lay["first"] == "합계" and lay["inner"] <= 1 and lay["below"] and lay["csvLast"] == "합계")
         pg.click("[data-cols=dash]"); pg.wait_for_timeout(300)
         ck("대시보드 열 관리: 재원·항목 고정, 내부인건비 없음", pg.evaluate("(()=>{const i=[...document.querySelectorAll('.col-pop input')]; return i.find(x=>x.dataset.k==='재원').disabled && i.find(x=>x.dataset.k==='항목').disabled && !i.some(x=>x.dataset.k==='내부인건비(공통)')})()"))
         pg.click(".col-pop input[data-k='발생이자']"); pg.wait_for_timeout(300)
