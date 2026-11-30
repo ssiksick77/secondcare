@@ -1,5 +1,5 @@
 /* 센터 회계대장 — 컬럼너 패드(회계 괘선지) 세계
-   서체 하나, 표형 숫자, 회색 괘선 위 남색 마진선. 붉은색은 보완필요·음수·오류에만.
+   서체 하나, 표형 숫자, 회색 가로·세로 괘선, 남색 합계 이중선. 붉은색은 보완필요·음수·오류에만.
    구성: 토큰 · 리셋 → 상단·탭 → 툴바 → 컨트롤·버튼 → 표 → 상태 점 → 집행내역 → 요약 띠·대시보드
          → 대화상자 → 드로어 → AI → 토스트 → 설정 → 인건비 → 신청 → 편집 모드 → 메모 → 인쇄 */
 
@@ -16,7 +16,7 @@
   --rule: #D7DBE0;
   --rule-2: #E7EAEE;
   --rule-hover: #B8BFC9;
-  --margin: #1F3A93;       /* 남색 마진 괘선·합계 이중선 */
+  --margin: #1F3A93;       /* 남색 합계 이중선·구조선 (금액 열 마진선은 2026-11-30 폐지) */
   --alert: #B3261E;        /* 보완필요·음수·오류 전용 */
   --alert-bg: #FBEDEC;
   --alert-deep: #7A1710;
@@ -236,17 +236,15 @@ table.grid th { background: var(--bg-head); position: sticky; top: 0; z-index: 2
 table.grid td.num, table.grid th.num { text-align: right; }
 table.grid th, table.grid th.num, table.grid th.amt { text-align: center; }   /* 머리글은 전부 가운데 (2026-10-20 사용자); 셀 정렬은 그대로 */
 table.grid th.ctr, table.grid td.ctr { text-align: center; }
-table.grid th.amt { border-left: 2px solid var(--margin); }
-table.grid td.amt { border-left: 2px solid var(--margin); font-weight: 600; }
-#exec-table th.amt, #exec-table td.amt { border-left: 0; }   /* 집행내역 표는 금액 열 왼쪽 남색 마진선 없음 (2026-10-20 사용자) */
-#exec-table th, #exec-table td { border-right: 1px solid var(--rule-2); }   /* 집행내역 표 세로 괘선 (2026-10-20 사용자 시험) */
-#exec-table th:last-child, #exec-table td:last-child { border-right: 0; }
+/* 모든 괘선 표: 집행·품의 표 기준 (2026-11-30 사용자). 옅은 세로 괘선, 금액 열 왼쪽 남색 마진선 없음 (금액 칸은 굵기 600 만) */
+table.grid td.amt { font-weight: 600; }
+table.grid th, table.grid td { border-right: 1px solid var(--rule-2); }
+table.grid th:last-child, table.grid td:last-child { border-right: 0; }
+/* 예외: 증빙 목록·출장 구간 입력 표는 세로 괘선 없음 (자료 표가 아니라 파일 목록·입력 폼) */
+table.grid.evid-table th, table.grid.evid-table td, table.grid.cf-legs th, table.grid.cf-legs td { border-right: 0; }
 /* 품의 표: 집행 표와 같은 최적화 (2026-10-20 사용자). 고정 열 폭, 세로 괘선, 마진선 없음, 본문 폭에 따른 열 접기 */
 #req-table { table-layout: fixed; }
 #req-table td.wrap { max-width: none; min-width: 0; }
-#req-table th.amt, #req-table td.amt { border-left: 0; }
-#req-table th, #req-table td { border-right: 1px solid var(--rule-2); }
-#req-table th:last-child, #req-table td:last-child { border-right: 0; }
 /* 적립 탭 위쪽 2단: 거래처 관리 | 거래처별 적립금 잔액. 두 표 바닥을 맞추고 짧은 쪽은 28px 빈 괘선 행으로 채운다 */
 .dep-split { grid-template-columns: 1fr 1fr; align-items: stretch; margin-bottom: 8px; }
 .dep-split > div { display: flex; flex-direction: column; min-height: 0; }
@@ -258,17 +256,12 @@ table.grid td.amt { border-left: 2px solid var(--margin); font-weight: 600; }
 /* 적립 표: 집행·품의 표와 같은 최적화. 고정 열 폭, 세로 괘선, 마진선 없음, 본문 폭에 따른 열 접기 */
 #deposit-table { table-layout: fixed; }
 #deposit-table td.wrap { max-width: none; min-width: 0; }
-#deposit-table th.amt, #deposit-table td.amt { border-left: 0; }
-#deposit-table th, #deposit-table td { border-right: 1px solid var(--rule-2); }
-#deposit-table th:last-child, #deposit-table td:last-child { border-right: 0; }
 #deposit-table tbody td { height: 38px; }
 
 /* 예산 표 두 개: 고정 열 폭, 세로 괘선, 마진선 없음 (2026-10-20 사용자). 열이 많아(예산목 11) 본문보다 넓으면 가로 스크롤 */
 #budget-summary, #budget-table { table-layout: fixed; }
 #budget-table td.wrap { max-width: none; min-width: 0; }
-#budget-summary th.amt, #budget-summary td.amt, #budget-table th.amt, #budget-table td.amt { border-left: 0; }
-#budget-summary th, #budget-summary td, #budget-table th, #budget-table td { border-right: 1px solid var(--rule); overflow: hidden; text-overflow: ellipsis; }
-#budget-summary th:last-child, #budget-summary td:last-child, #budget-table th:last-child, #budget-table td:last-child { border-right: 0; }   /* 사용 행(상태 2줄)과 적립 행 높이 통일 (2026-10-20 사용자) */
+#budget-summary th, #budget-summary td, #budget-table th, #budget-table td { overflow: hidden; text-overflow: ellipsis; }
 /* 고정 폭 표: 넘치는 글자는 칸 안에서 말줄임 (세로선 밖으로 나가지 않게) */
 #exec-table td, #req-table td, #deposit-table td { overflow: hidden; text-overflow: ellipsis; }
 table.grid td.nowrap { white-space: nowrap; }
@@ -1047,8 +1040,6 @@ table.grid.edit td.num .cell-input { text-align: right; }
   .print-head p { margin: 4px 0 0; }
   .table-wrap { max-height: none; overflow: visible; border: 0; border-top: 1px solid #000; }
   table.grid th { position: static; background: #eee; color: #000; }
-  table.grid td.amt, table.grid th.amt { border-left: 2px solid #000; }
-  #exec-table td.amt, #exec-table th.amt { border-left: 0; }
   table.grid tr.total td { border-top: 1px solid #000; border-bottom: 3px double #000; }
   table.grid tbody tr:hover td { background: transparent; }
   .cards { border-top: 1px solid #000; }
@@ -1059,9 +1050,7 @@ table.grid.edit td.num .cell-input { text-align: right; }
   #exec-table [data-col="사용자"], #exec-table [data-col="비고"] { display: table-cell; }
   #exec-table, #request-table, #req-table, #deposit-table { min-width: 0; }
   #deposit-table [data-col="비고"], #deposit-table [data-col="연결거래번호"], #deposit-table [data-col="사용자"], #deposit-table [data-col="작성자"], #deposit-table [data-col="증빙번호"], #deposit-table [data-col="상태"], #deposit-table [data-col="증빙"] { display: table-cell; }
-  #deposit-table td.amt, #deposit-table th.amt { border-left: 0; }
   #req-table [data-col="비고"], #req-table [data-col="세세목"], #req-table [data-col="결제수단"], #req-table [data-col="세목"], #req-table [data-col="품의자"], #req-table [data-col="작성자"], #req-table [data-col="태그"], #req-table [data-col="지출예정일"], #req-table [data-col="재원"], #req-table [data-col="거래처"], #req-table [data-col="예산목"] { display: table-cell; }
-  #req-table td.amt, #req-table th.amt { border-left: 0; }
   #request-table [data-col="신청인"], #request-table [data-col="관련과제"], #request-table [data-col="첨부"], #request-table [data-col="주문번호"], #request-table [data-col="연결품의번호"] { display: table-cell; }
   /* 발주서 인쇄: 인쇄 전용 사본만 (화면·대화상자는 숨김) */
   body.printing-sheet > :not(#print-sheet) { display: none !important; }
