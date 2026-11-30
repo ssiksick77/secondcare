@@ -26,6 +26,7 @@ load_dotenv(settings.ENV_PATH)  # 기본 app/.env, LEDGER_ENV 가 있으면 그 
 import ai  # noqa: E402
 import auth  # noqa: E402
 import drive  # noqa: E402
+import drive_move  # noqa: E402
 import store  # noqa: E402
 import chat_store  # noqa: E402
 
@@ -203,7 +204,7 @@ def auth_login():
 
 @app.get("/auth/callback")
 def auth_callback(request: Request, code: str = "", state: str = "", error: str = ""):
-    if state.startswith("drive."):  # 드라이브 연결의 콜백 (같은 리다이렉트 URI 를 쓴다. drive.connect_url)
+    if state.startswith(("drive.", drive.MOVE_STATE_HEAD)):  # 드라이브 연결·계정 이전의 콜백 (같은 리다이렉트 URI 를 쓴다. drive.connect_url)
         return _drive_callback(request, auth.verify(request.cookies.get(auth.STATE_COOKIE)) or {}, code, state, error)
     if error or not code:
         return RedirectResponse(f"/login?err=cancel", status_code=302)
@@ -239,7 +240,7 @@ def _drive_callback(request: Request, saved: dict, code: str, state: str, error:
         if error or not code:
             raise drive.DriveError("로그인이 완료되지 않았습니다. 다시 시도하세요.")
         drive.finish_connect(code, state, saved.get("verifier"))
-        resp = RedirectResponse("/fund?drive=ok", status_code=302)
+        resp = RedirectResponse("/fund?drive=" + ("move" if state.startswith(drive.MOVE_STATE_HEAD) else "ok"), status_code=302)
     except drive.DriveError as e:
         resp = RedirectResponse(f"/fund?drive=err&msg={_q(str(e))}", status_code=302)
     resp.delete_cookie(auth.STATE_COOKIE)
@@ -543,7 +544,7 @@ def ratt_list(number: str):
 
 @app.post("/api/ratt/{number}")
 async def ratt_upload(number: str, files: list[UploadFile] = File(...), note: str = Form(""), expect: str = Form("")):
-    """여러 파일을 드라이브 신청/YYYY/신청번호 에 올리고 신청첨부 시트에 기록 (실패 시 올린 파일은 휴지통).
+    """여러 파일을 드라이브 SecondCare/YYYY/기타증빙/신청/신청번호 에 올리고 신청첨부 시트에 기록 (실패 시 올린 파일은 휴지통).
     규칙: 신청·반려·승인 상태만, 파일당 25MB, 신청 1건에 20개·합계 100MB (넘으면 413).
     expect (선택, JSON 문자열 {신청번호, _snapshot}): 열린 패널이 보던 행과 다르면 404 (오래된 패널에서 올리기 방지)."""
     exp = None
@@ -562,8 +563,7 @@ async def ratt_upload(number: str, files: list[UploadFile] = File(...), note: st
             raise HTTPException(400, f"{f.filename}: 빈 파일입니다.")
         blobs.append((f, data))
     rec = store.ratt_precheck(number, len(blobs), sum(len(d) for _, d in blobs), exp if isinstance(exp, dict) else None)
-    year = (rec.get("신청일") or dt.date.today().isoformat())[:4]
-    folder = drive.ensure_folder([year, number], root=drive.REQUEST_ROOT)
+    folder = drive.ensure_folder(drive.request_parts(store.ledger_year(), number))
     existing = store.ratt_names(number)
     items, uploaded = [], []
     try:
@@ -668,7 +668,7 @@ def update(kind: str, row: int, body: dict):
         before = next((r for r in store.read_all()[kind] if r["_row"] == row), None)
     out = store.update(kind, row, rec, expect, extra if isinstance(extra, dict) else None)
     if before is not None:
-        cols = ("거래처", "금액") if kind == "deposit" else ("재원", "금액")
+        cols = ("거래처", "금액")
         number = out.get(store.DEP_NO if kind == "deposit" else "거래번호") or before.get(store.DEP_NO if kind == "deposit" else "거래번호")
         if number and any(store._norm_cmp(c, out.get(c)) != store._norm_cmp(c, before.get(c)) for c in cols):
             try:
@@ -678,21 +678,20 @@ def update(kind: str, row: int, body: dict):
     return out
 
 
-_YYMMDD_RE = re.compile(r"_(\d{6})(?:_\d+)?(?:\.[^.]*)?$")
+_YYMMDD_RE = re.compile(r"_(\d{6})(?:_\d{1,2})?(?:\.[^.]*)?$")  # 끝의 _n 은 같은 이름 번호 (6자리 금액을 날짜로 읽지 않게 두 자리까지)
 
 
 def sync_evidence_names(number: str) -> int:
-    """한 건(거래번호·적립번호)의 증빙 파일 이름을 현재 규칙({재원|거래처}_증빙종류_금액_YYMMDD)으로 다시 만든다.
+    """한 건(거래번호·적립번호)의 증빙 파일 이름을 현재 규칙(증빙번호_거래처_증빙종류_금액_YYMMDD)으로 다시 만든다.
     날짜 부분은 기존 이름의 YYMMDD 를 유지(없으면 원인발생일·일자), 확장자도 유지. 바뀐 파일 수 반환."""
     subj = store.evidence_subject(number)
     if subj is None:
         return 0
     rec, is_dep = subj["rec"], subj["kind"] == "deposit"
-    head = rec["거래처"] if is_dep else rec["재원"]
     base_date = (rec["일자"] if is_dep else rec["원인발생일"]) or dt.date.today().isoformat()
     items = [e for e in store.evidence_for(number) if e.get("드라이브파일ID")]
     st = drive.status()
-    if not items or not (st.get("connected") or st.get("mock")):
+    if not items or not (st.get("connected") or st.get("mock")) or drive.moving():
         return 0
     n = 0
     names = [e["파일명"] for e in items]
@@ -702,7 +701,7 @@ def sync_evidence_names(number: str) -> int:
         yymmdd = m[1] if m else base_date[2:4] + base_date[5:7] + base_date[8:10]
         ext = cur.rsplit(".", 1)[-1] if "." in cur else ""
         others = [x for x in names if x != cur]
-        new = drive.build_filename(head, e["증빙종류"] or "", rec["금액"], yymmdd, ext, others)
+        new = drive.build_filename(e.get("증빙번호") or number, rec["거래처"], e["증빙종류"] or "", rec["금액"], yymmdd, ext, others)
         if new == cur:
             continue
         got = drive.rename(e["드라이브파일ID"], new)
@@ -834,7 +833,26 @@ def deposit_action(row: int, body: dict):
 
 @app.get("/api/drive/status")
 def drive_status():
-    return drive.status()
+    return drive_move.status()
+
+
+@app.post("/api/drive/move")
+def drive_move_start(request: Request):
+    """새 계정 동의가 끝난 뒤(상태 ready) 파일 이전을 시작하거나, 오류로 멈춘 이전을 이어서 한다. 진행은 /api/drive/status 의 move."""
+    _drive_admin(request)
+    return drive_move.start()
+
+
+@app.post("/api/drive/move/cancel")
+def drive_move_cancel(request: Request):
+    _drive_admin(request)
+    return drive_move.cancel()
+
+
+@app.post("/api/drive/move/dismiss")
+def drive_move_dismiss(request: Request):
+    _drive_admin(request)
+    return drive_move.dismiss()
 
 
 def _drive_admin(request: Request):
@@ -853,13 +871,14 @@ async def drive_client_secret(request: Request, file: UploadFile = File(...)):
 
 
 @app.post("/api/drive/connect")
-def drive_connect(request: Request):
-    """구글 동의 화면 주소 {url}. 화면이 그 주소로 이동하고, 구글은 /auth/callback 으로 돌아온다 (_drive_callback)."""
+def drive_connect(request: Request, body: dict | None = None):
+    """구글 동의 화면 주소 {url}. 화면이 그 주소로 이동하고, 구글은 /auth/callback 으로 돌아온다 (_drive_callback).
+    body.move 가 참이면 옮겨 갈 새 계정의 동의 (drive_move)."""
     _drive_admin(request)
     if drive.mock():
         return drive.status()
     import time
-    url, state, verifier = drive.connect_url()
+    url, state, verifier = drive.connect_url(move=bool((body or {}).get("move")))
     resp = JSONResponse({"url": url})
     resp.set_cookie(auth.STATE_COOKIE, auth.sign({"state": state, "verifier": verifier, "exp": int(time.time()) + 600}),
                     max_age=600, httponly=True, samesite="lax")
@@ -890,22 +909,29 @@ def evidence_thumb(file_id: str):
 def evidence_list(number: str):
     """증빙 목록. 드라이브가 연결돼 있으면 파일의 현재 이름을 반영하고(바뀌면 장부도 수정) 없는 파일은 missing 으로 표시."""
     st = drive.status()
-    items = store.evidence_sync(number, drive.file_meta)["items"] if (st.get("connected") or st.get("mock")) else store.evidence_for(number)
+    live = (st.get("connected") or st.get("mock")) and not drive.moving()  # 이전 중에는 맞추지 않는다 (새 계정에는 옛 파일이 없어 행이 지워진다)
+    items = store.evidence_sync(number, drive.file_meta)["items"] if live else store.evidence_for(number)
     for it in items:
         it["url"] = drive.file_url(it["드라이브파일ID"]) if it.get("드라이브파일ID") else ""
     return {"items": items, "drive": drive.status()}
 
 
+def _evid_parts(number: str, rec: dict, is_dep: bool) -> list[str]:
+    """증빙 폴더 자리: SecondCare/장부연도/연구비/과제코드/거래번호 또는 …/적립금/거래처코드/적립번호."""
+    year = store.ledger_year()
+    return drive.deposit_parts(year, number) if is_dep else drive.exec_parts(year, rec["재원"], number)
+
+
 def _evid_folder_and_name(number: str, kind: str, ext: str) -> tuple[dict, dict, str]:
-    """한 거래(거래번호·적립번호)의 증빙 폴더와 규칙 이름({재원|거래처}_종류_금액_YYMMDD) → (행, 폴더, 이름)."""
+    """한 거래(거래번호·적립번호)의 증빙 폴더와 다음 증빙번호의 규칙 이름(증빙번호_거래처_종류_금액_YYMMDD) → (행, 폴더, 이름)."""
     subj = store.evidence_subject(number)
     if subj is None:
         raise HTTPException(404, f"{number}: 집행 또는 적립금 행을 찾을 수 없습니다.")
     rec, is_dep = subj["rec"], subj["kind"] == "deposit"
     d = (rec["일자"] if is_dep else rec["원인발생일"]) or dt.date.today().isoformat()
-    year, yymmdd = d[:4], d[2:4] + d[5:7] + d[8:10]
-    folder = drive.ensure_folder([year, "적립금", drive.safe_part(rec["거래처"]), number] if is_dep else [year, rec["재원"], number])
-    name = drive.build_filename(rec["거래처"] if is_dep else rec["재원"], kind, rec["금액"], yymmdd, ext, store.evidence_names(number))
+    yymmdd = d[2:4] + d[5:7] + d[8:10]
+    folder = drive.ensure_folder(_evid_parts(number, rec, is_dep))
+    name = drive.build_filename(store.evidence_next_numbers(number, 1)[0], rec["거래처"], kind, rec["금액"], yymmdd, ext, store.evidence_names(number))
     return rec, folder, name
 
 
@@ -934,6 +960,9 @@ def evidence_copy(number: str, body: dict):
             items = store.evidence_add([{"거래번호": t, "증빙종류": src["증빙종류"], "파일명": name, "원본파일명": "", "드라이브파일ID": up["id"],
                                          "크기": up["size"] or src.get("크기") or "", "업로드일": dt.date.today().isoformat(),
                                          "비고": f"복사: {src['증빙번호']}" + (f" · {src['비고']}" if src.get("비고") else "")}], folder["url"])
+            if not name.startswith(drive.safe_part(items[0]["증빙번호"], 40) + "_"):  # 그 사이 다른 증빙이 번호를 가져감
+                sync_evidence_names(t)
+                name = next((e["파일명"] for e in store.evidence_for(t) if e["증빙번호"] == items[0]["증빙번호"]), name)
             out["copied"].append({"거래번호": t, "증빙번호": items[0]["증빙번호"], "파일명": name})
         except HTTPException as e:
             out["errors"].append(f"{t}: {e.detail}")
@@ -949,6 +978,8 @@ def evidence_sync_all():
     st = drive.status()
     if not (st.get("connected") or st.get("mock")):
         raise HTTPException(400, "구글 드라이브가 연결되지 않았습니다.")
+    if drive.moving():
+        raise HTTPException(400, "드라이브를 다른 계정으로 옮기는 중입니다. 이전이 끝난 뒤 다시 시도하세요.")
     out = {"numbers": 0, "renamed": 0, "removed": [], "folders_fixed": 0, "errors": []}
     for number in store.evidence_numbers_with_files():
         out["numbers"] += 1
@@ -957,6 +988,10 @@ def evidence_sync_all():
         except Exception as e:
             out["errors"].append(f"{number}: {e}"); continue
         out["renamed"] += res["renamed"]; out["removed"] += res["removed"]
+        try:  # 번호 재부여로 증빙번호가 바뀐 파일의 이름 (이름 맨 앞이 증빙번호)
+            out["renamed"] += sync_evidence_names(number)
+        except Exception as e:
+            out["errors"].append(f"{number} 이름: {e}")
         seen_folders = set()
         for it in res["items"]:  # 남은 파일의 부모 폴더 이름이 현재 번호와 다르면 수정 (한 폴더는 한 번만)
             fid = it.get("드라이브파일ID")
@@ -987,16 +1022,15 @@ def evidence_entry(number: str, body: dict):
 async def evidence_upload(number: str, files: list[UploadFile] = File(...), kind: str = Form(""),
                           date: str = Form(""), note: str = Form(""), row: str = Form(""),
                           evno: str = Form("", alias="증빙번호"), replace: str = Form("")):
-    """여러 파일을 드라이브에 올리고 증빙 시트에 기록. 집행(거래번호)은 증빙관리/YYYY/재원코드/거래번호,
-    적립금(적립번호)은 증빙관리/YYYY/적립금/거래처명/적립번호 (사용자 결정 2026-10-19).
+    """여러 파일을 드라이브에 올리고 증빙 시트에 기록. 집행(거래번호)은 SecondCare/장부연도/연구비/과제코드/거래번호,
+    적립금(적립번호)은 SecondCare/장부연도/적립금/거래처코드/적립번호 (사용자 결정 2026-11-30).
     row(증빙 시트 행) 또는 증빙번호를 주면 그 '실물만' 항목에 파일 1개를 첨부한다 (증빙번호·증빙종류·비고 유지, 이미 파일이 있으면 409)."""
     subj = store.evidence_subject(number)
     if subj is None:
         raise HTTPException(404, "집행 또는 적립금 행을 찾을 수 없습니다.")
     rec, is_dep = subj["rec"], subj["kind"] == "deposit"
-    # 폴더·파일명 재료: 집행은 재원·원인발생일, 적립금은 거래처·일자 (적요는 파일명에 넣지 않음)
+    # 파일명 재료: 증빙번호·거래처·금액, 날짜는 집행의 원인발생일·적립금의 일자 (적요는 파일명에 넣지 않음)
     base_date = rec["일자"] if is_dep else rec["원인발생일"]
-    name_head = rec["거래처"] if is_dep else rec["재원"]
     target = None
     if row.strip() or evno.strip():
         if row.strip() and not row.strip().isdigit():
@@ -1019,7 +1053,6 @@ async def evidence_upload(number: str, files: list[UploadFile] = File(...), kind
     if not store._valid_date(d):
         raise HTTPException(400, "날짜 형식이 올바르지 않습니다 (YYYY-MM-DD).")
     yymmdd = d[2:4] + d[5:7] + d[8:10]
-    year = (base_date or d)[:4]
     blobs = []
     for f in files:  # 크기 검사를 먼저 전부 수행 (중간 실패로 고아 파일이 생기지 않도록)
         data = await f.read()
@@ -1028,15 +1061,16 @@ async def evidence_upload(number: str, files: list[UploadFile] = File(...), kind
         if not data:
             raise HTTPException(400, f"{f.filename}: 빈 파일입니다.")
         blobs.append((f, data))
-    folder = drive.ensure_folder([year, "적립금", drive.safe_part(rec["거래처"]), number] if is_dep else [year, rec["재원"], number])
+    folder = drive.ensure_folder(_evid_parts(number, rec, is_dep))
     existing = store.evidence_names(number)
+    evnos = [target["증빙번호"]] if target is not None else store.evidence_next_numbers(number, len(blobs))
     if target is not None and do_replace:  # 교체: 같은 이름을 다시 쓸 수 있게 (확장자가 다르면 새 이름)
         existing = [x for x in existing if x != target["파일명"]]
     items, uploaded = [], []
     try:
-        for f, data in blobs:
+        for (f, data), evno in zip(blobs, evnos):
             ext = (f.filename or "").rsplit(".", 1)[-1] if "." in (f.filename or "") else ""
-            name = drive.build_filename(name_head, kind, rec["금액"], yymmdd, ext, existing)
+            name = drive.build_filename(evno, rec["거래처"], kind, rec["금액"], yymmdd, ext, existing)
             existing.append(name)
             up = drive.upload(folder, name, data, f.content_type or "")
             uploaded.append(up["id"])
@@ -1057,6 +1091,14 @@ async def evidence_upload(number: str, files: list[UploadFile] = File(...), kind
     if target is not None and do_replace and target.get("드라이브파일ID") and target["드라이브파일ID"] != saved[0]["드라이브파일ID"]:
         try:  # 장부가 새 파일을 가리킨 뒤 옛 파일은 휴지통으로 (실패해도 교체는 완료)
             drive.trash(target["드라이브파일ID"])
+        except Exception:
+            pass
+    if [it["증빙번호"] for it in saved] != evnos:  # 그 사이 다른 증빙이 번호를 가져감: 부여된 번호로 이름을 다시 만든다
+        try:
+            sync_evidence_names(number)
+            names = {e["증빙번호"]: e["파일명"] for e in store.evidence_for(number)}
+            for it in saved:
+                it["파일명"] = names.get(it["증빙번호"], it["파일명"])
         except Exception:
             pass
     for it in saved:

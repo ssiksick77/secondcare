@@ -2029,7 +2029,7 @@ async function renderExecDrawer(fetchEvid) {
         ${XD_INLINE.map(([k, t]) => iv(k, t)).join("")}
       </div>
     </section>
-    ${evidSectionsHtml({ number: r["거래번호"], evid, drive, dateDefault: r["원인발생일"], folderHint: `증빙관리/${esc((r["원인발생일"] || "").slice(0, 4))}/${esc(r["재원"])}/${esc(r["거래번호"])}`, folderUrl: r["증빙폴더"], done: r["증빙완료"] === "Y", row: r._row })}
+    ${evidSectionsHtml({ number: r["거래번호"], evid, drive, dateDefault: r["원인발생일"], folderHint: `SecondCare/${esc(DATA.meta.year)}/연구비/${esc(r["재원"])}/${esc(r["거래번호"])}`, folderUrl: r["증빙폴더"], done: r["증빙완료"] === "Y", row: r._row })}
     <section class="xd-sec xd-foot">${(() => { const ev = evid.length; const dis = locked || ev; const vOk = !!r["지출완료일"] && st !== "취소"; return `<button type="button" class="btn btn-sm" data-act="voucher" data-row="${r._row}"${vOk ? "" : " disabled"} title="${st === "취소" ? "취소된 집행" : vOk ? "지출결의서 미리보기 · A4 인쇄" : VOUCHER_OFF}">결의서</button>${st === "취소"
       ? `<button type="button" class="btn btn-sm" data-act="xact" data-action="uncancel" data-row="${r._row}" title="취소를 해제하고 날짜대로 상태를 되돌림">취소 해제</button>`
       : `<button type="button" class="btn btn-sm" data-act="xact" data-action="cancel" data-row="${r._row}"${locked ? " disabled" : ""} title="${locked ? `${o.kind} 연결 행: 원본 화면에서 처리` : "이 집행을 취소 (금액은 집계에서 빠지고 행은 남음, 해제 가능)"}">취소</button>`}<button type="button" class="btn btn-sm btn-danger" data-act="del" data-kind="exec" data-row="${r._row}"${dis ? " disabled" : ""} title="${locked ? `${o.kind} 연결 행: 원본 화면에서 처리` : ev ? "증빙을 먼저 지워야 삭제할 수 있습니다" : "이 집행을 삭제 (되돌리기 가능)"}">이 집행 삭제</button>${dis ? `<span class="toolbar-note">${locked ? `${o.kind} 연결 행이라 원본 화면에서 처리합니다` : `증빙 ${ev}개를 먼저 지우면 삭제할 수 있습니다`}</span>` : ""}`; })()}</section>`;
@@ -2101,7 +2101,7 @@ async function renderDepDrawer(fetchEvid) {
         ${r["구분"] === "사용" ? "" : kv("단계", "적립 행은 단계 없음")}
       </div>
     </section>
-    ${evidSectionsHtml({ number: no, evid, drive, dateDefault: r["일자"], folderHint: `증빙관리/${esc((r["일자"] || "").slice(0, 4))}/적립금/${esc(r["거래처"])}/${esc(no)}` })}
+    ${evidSectionsHtml({ number: no, evid, drive, dateDefault: r["일자"], folderHint: `SecondCare/${esc(DATA.meta.year)}/적립금/${esc(String(no).split("-")[0])}/${esc(no)}` })}
     <section class="xd-sec xd-foot">${(() => { const ev = evid.length, dis = lockedBy || ev; return `<button type="button" class="btn btn-sm btn-danger" data-act="del" data-kind="deposit" data-row="${r._row}"${dis ? " disabled" : ""} title="${lockedBy ? "주문 연결 행: 주문 보기에서 처리" : ev ? "증빙을 먼저 지워야 삭제할 수 있습니다" : "이 적립금 기록을 삭제"}">이 기록 삭제</button>${dis ? `<span class="toolbar-note">${lockedBy ? "주문에 연결된 기록이라 주문 보기에서 처리합니다" : `증빙 ${ev}개를 먼저 지우면 삭제할 수 있습니다`}</span>` : ""}`; })()}</section>`;
   bindEvidForm({ number: no, rerender: () => renderDepDrawer(true) });
   bindXdBody();
@@ -2141,7 +2141,7 @@ function evidSectionsHtml(c) {
         <label>파일명 날짜 <input type="date" name="date" value="${esc(c.dateDefault || today())}"></label>
         <label>비고 <input type="text" name="note" placeholder="선택"></label>
         <label class="file-pick">파일 <span class="file-pick-row"><input type="file" name="files" multiple ${drive.connected ? "" : "disabled"}><span class="btn btn-sm file-btn" aria-hidden="true">파일 선택</span><span class="file-names">선택된 파일 없음</span></span></label>
-        <div class="wide evid-drop-row"><div class="drop" id="evid-drop" title="이름은 ${/-(적립|사용)-\d{4}-/.test(c.number) ? "거래처_증빙종류_금액_YYMMDD" : "재원_증빙종류_금액_YYMMDD"} 로 자동 변환됩니다 (재원·거래처·금액을 고치면 따라 바뀜)"><b>파일을 여기로 끌어다 놓기</b> · ${c.folderHint}</div><button type="submit" class="btn btn-primary btn-sm" ${drive.connected ? "" : "disabled"}>업로드</button></div>
+        <div class="wide evid-drop-row"><div class="drop" id="evid-drop" title="이름은 증빙번호_거래처_증빙종류_금액_YYMMDD 로 자동 변환됩니다 (거래처·금액을 고치면 따라 바뀜)"><b>파일을 여기로 끌어다 놓기</b> · ${c.folderHint}</div><button type="submit" class="btn btn-primary btn-sm" ${drive.connected ? "" : "disabled"}>업로드</button></div>
       </form>
     </section>`;
 }
@@ -2286,13 +2286,34 @@ async function refreshDriveStatus() {
     const s = await api("GET", "/api/drive/status");
     $("#drive-status").textContent = s.mock ? "테스트(모의) 모드: 로컬 app/drive_mock 폴더에 저장됩니다."
       : s.expired ? "인증이 만료되었습니다 (테스트 모드 앱은 7일마다 만료). '다시 연결'을 누르세요."
-      : s.connected ? "연결됨. 내 드라이브의 '증빙관리' 폴더에 저장됩니다."
+      : s.connected ? "연결됨. 내 드라이브의 'SecondCare' 폴더에 저장됩니다."
       : s.configured ? "OAuth 클라이언트 등록됨. '드라이브 연결'을 눌러 로그인하세요."
       : "OAuth 클라이언트 JSON이 없습니다. 사용 안내의 발급 절차를 따라 업로드하세요.";
     $("#drive-connect").textContent = s.expired || s.connected ? "다시 연결 (브라우저 로그인)" : "드라이브 연결 (브라우저 로그인)";
     $("#drive-connect").disabled = !s.configured || s.mock;
     $("#drive-why").textContent = s.mock ? "" : !s.configured ? "← JSON을 먼저 올리면 연결 버튼이 켜집니다" : "";
-    $("#drive-disconnect").disabled = !(s.connected || s.expired) || s.mock;
+    $("#drive-disconnect").disabled = !(s.connected || s.expired) || s.mock || !!s.move;
+    // 계정 이전: 없음 → ready(새 계정 동의 끝) → running → error | done
+    const m = s.move, mv = $("#drive-move"), mc = $("#drive-move-cancel"), ms = $("#drive-move-status");
+    const busy = !!m && m.state === "running" && m.alive;
+    mv.textContent = !m ? "다른 계정으로 이전" : m.state === "ready" ? "이전 시작" : m.state === "done" ? "확인" : "이전 다시 시도";
+    mv.dataset.state = m ? m.state : "";
+    mv.disabled = s.mock || busy || (!m && !s.connected);
+    mv.classList.toggle("btn-primary", !!m && m.state !== "done");
+    mc.hidden = !m || m.state === "done";
+    mc.disabled = busy;
+    ms.hidden = !m;
+    ms.classList.toggle("warn", !!m && (m.state === "error" || (m.state === "running" && !m.alive)));
+    if (m) {
+      const gone = (m.gone || []).length ? ` 옛 계정에서 이미 지워진 파일 ${m.gone.length}개(${m.gone.join(", ")})는 건너뛰었습니다.` : "";
+      ms.textContent = m.state === "ready" ? "새 계정을 확인했습니다. [이전 시작]을 누르면 증빙 파일을 새 계정으로 다시 올립니다. 끝날 때까지 증빙 업로드가 막힙니다."
+        : busy ? `새 계정으로 옮기는 중… ${m.done || 0} / ${m.total ?? "?"}`
+        : m.state === "running" ? "이전이 중간에 멈췄습니다. [이전 다시 시도]를 누르면 이어서 합니다."
+        : m.state === "error" ? `옮기지 못한 파일이 있습니다 (${m.done || 0} / ${m.total ?? "?"}). [이전 다시 시도]는 남은 파일만 옮깁니다. ${(m.errors || []).join(" · ")}`
+        : `이전을 마쳤습니다 (${m.done || 0}개). 옛 계정의 파일은 그대로 있습니다.${gone}`;
+    }
+    clearTimeout(refreshDriveStatus.timer);
+    if (busy && $("#dlg-settings")?.open) refreshDriveStatus.timer = setTimeout(refreshDriveStatus, 2000);
   } catch (e) { $("#drive-status").textContent = "상태 확인 실패: " + e.message; }
 }
 $("#drive-secret-btn").addEventListener("click", () => $("#drive-secret").click());
@@ -2310,11 +2331,28 @@ $("#drive-connect").addEventListener("click", async () => {
   } catch (err) { setMsg("연결 실패: " + err.message, true); }
   refreshDriveStatus();
 });
-{ // 구글 동의 화면에서 돌아온 결과 (/fund?drive=ok|err&msg=…)
+$("#drive-move").addEventListener("click", async () => {
+  const st = $("#drive-move").dataset.state;
+  try {
+    if (!st) {
+      if (!await confirmDlg({ title: "다른 계정으로 이전", body: "옮겨 갈 새 구글 계정으로 로그인합니다. 로그인한 뒤 [이전 시작]을 눌러야 파일을 옮기며, 그 전에는 아무것도 바뀌지 않습니다. 새 계정은 Google Cloud 콘솔의 '테스트 사용자'에 들어 있어야 합니다.", verb: "새 계정 로그인" })) return;
+      const r = await api("POST", "/api/drive/connect", { move: true });
+      if (r.url) { setMsg("구글 로그인 화면으로 이동합니다…"); location.href = r.url; return; }
+    } else if (st === "done") await api("POST", "/api/drive/move/dismiss");
+    else { await api("POST", "/api/drive/move"); setMsg("이전을 시작했습니다."); }
+  } catch (err) { setMsg(err.message, true); }
+  refreshDriveStatus();
+});
+$("#drive-move-cancel").addEventListener("click", async () => {
+  if (!await confirmDlg({ title: "이전 취소", body: "옛 계정으로 되돌립니다. 새 계정에 이미 올라간 파일은 그 드라이브에 남습니다.", verb: "이전 취소", danger: true })) return;
+  try { await api("POST", "/api/drive/move/cancel"); setMsg("이전을 취소했습니다."); } catch (err) { setMsg(err.message, true); }
+  refreshDriveStatus();
+});
+{ // 구글 동의 화면에서 돌아온 결과 (/fund?drive=ok|move|err&msg=…)
   const q = new URLSearchParams(location.search), d = q.get("drive");
   if (d) {
     history.replaceState(null, "", location.pathname);
-    Promise.all([READY, ME_READY]).then(openSettings).then(() => setMsg(d === "ok" ? "드라이브가 연결되었습니다." : "연결 실패: " + (q.get("msg") || ""), d !== "ok"));  // 결과 문구는 설정 창 안에 있고, 설정 창은 DATA·ME 가 있어야 열린다
+    Promise.all([READY, ME_READY]).then(openSettings).then(() => setMsg(d === "ok" ? "드라이브가 연결되었습니다." : d === "move" ? "새 계정을 확인했습니다. [이전 시작]을 누르세요." : "연결 실패: " + (q.get("msg") || ""), d !== "ok" && d !== "move"));  // 결과 문구는 설정 창 안에 있고, 설정 창은 DATA·ME 가 있어야 열린다
   }
 }
 $("#drive-disconnect").addEventListener("click", async () => {

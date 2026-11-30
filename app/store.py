@@ -3115,6 +3115,43 @@ def evidence_delete(row: int, expect: dict | None = None) -> dict:
         return rec
 
 
+def evidence_next_numbers(number: str, n: int) -> list[str]:
+    """다음에 부여될 증빙번호 n 개 (파일명에 넣으려고 업로드 전에 미리 본다. 실제 부여는 evidence_add 의 _assign_evid_number)."""
+    number = str(number or "").strip()
+    mx = max([_evid_suffix(number, e.get("증빙번호")) for e in evidence_for(number)] or [0])
+    return [f"{number}-{mx + i}" for i in range(1, n + 1)]
+
+
+def files_remap(mapping: dict) -> dict:
+    """드라이브 계정 이전: 증빙·신청첨부 행의 드라이브파일ID 를 새 파일로 바꾼다 (파일명·폴더 주소도).
+    mapping = {옛 파일ID: {"id": 새 ID, "name": 새 파일명, "folder": 새 폴더 주소}}. 바꾼 행 수 {"evidence": n, "ratt": n}."""
+    out = {"evidence": 0, "ratt": 0}
+    with _write_session() as wb:
+        folders: dict[str, str] = {}
+        ws = wb[SHEET_EVID]
+        for e in _rows(ws, EVID_COLS):
+            m = mapping.get(str(e.get("드라이브파일ID") or "").strip())
+            if m:
+                _write_row(ws, EVID_COLS, e["_row"], {"드라이브파일ID": m["id"], "파일명": m["name"]})
+                folders[e["거래번호"]] = m.get("folder") or ""
+                out["evidence"] += 1
+        for number, url in folders.items():
+            _sync_exec_evidence(wb, number, url or None)
+        folders = {}
+        ws = wb[SHEET_RATT]
+        for e in _rows(ws, RATT_COLS):
+            m = mapping.get(str(e.get("드라이브파일ID") or "").strip())
+            if m:
+                _write_row(ws, RATT_COLS, e["_row"], {"드라이브파일ID": m["id"], "파일명": m["name"]})
+                folders[e["신청번호"]] = m.get("folder") or ""
+                out["ratt"] += 1
+        for number, url in folders.items():
+            _sync_request_attach(wb, number, url or None)
+        if out["evidence"] or out["ratt"]:
+            _save(wb)
+    return out
+
+
 def evidence_names(number: str) -> list[str]:
     """같은 건의 기존 파일명 (중복 번호 부여용). 실물만 항목(빈 파일명)은 제외."""
     return [e["파일명"] for e in evidence_for(number) if e["파일명"]]
