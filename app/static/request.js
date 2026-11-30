@@ -261,7 +261,7 @@ function updateSelBar() {
   set("clear", n > 0);
   const none = n && $$("#req-selbar button[data-rq]:not([data-rq=clear])").every(b => b.hidden || b.disabled);
   const why = $("#req-sel-why"); why.textContent = sup && mixed ? SUP_MIXED : reasons[0] || (none ? minor[0] : "") || ""; why.hidden = !why.textContent; $("#req-sel-help").hidden = !!n;
-  $("#req-sel-help").textContent = `신청을 체크하면 승인·반려·품의 전환${sup ? "·주문 생성(같은 구매처만)" : ""}을 한꺼번에 할 수 있습니다. 행을 누르면 상세 패널이 열립니다.`;
+  $("#req-sel-help").textContent = `체크한 신청을 한꺼번에 처리합니다${sup ? " (주문 생성은 같은 구매처만)" : ""}.`;
   const all = $("#request-sel-all"); if (all) { const boxes = $$("#request-table input[data-rsel]"); all.checked = boxes.length > 0 && boxes.every(b => b.checked); all.indeterminate = boxes.some(b => b.checked) && !all.checked; }
 }
 const markChecked = box => box.closest("tr")?.classList.toggle("checked", box.checked);
@@ -337,8 +337,9 @@ function requestFormAfterOpen(row) {
   }
   const typeSel = F("구분");
   if (typeSel) {  // 구분 안내: 선택값에 따라 바뀜 (requestFormSync)
-    const p = document.createElement("p"); p.className = "mid toolbar-note"; p.id = "req-type-note";
-    typeSel.closest("label").after(p); typeSel.setAttribute("aria-describedby", p.id);
+    const p = document.createElement("p"); p.className = "wide toolbar-note"; p.id = "req-type-note";
+    const lab = typeSel.closest("label"), nxt = lab.nextElementSibling;
+    (nxt && nxt.tagName === "LABEL" ? nxt : lab).after(p); typeSel.setAttribute("aria-describedby", p.id);
   }
   const sup = F("구매처");
   if (sup) {  // 이용 불가 구매처 표시 (담당자 목록, 또는 기존 값) + 안내 문구
@@ -438,10 +439,10 @@ function reqResearcherNote() {
   const p = $(".req-researcher-note"); if (!p) return;
   const t = reqType();
   p.firstChild.nodeValue = t === "학회"
-    ? "① [신청 추가]에서 학회명·기간·장소를 적고 [여비 계산기]로 금액을 산출합니다. ② 행을 눌러 초청장·등록 인보이스·e-티켓을 첨부합니다. 담당자가 승인하면 품의로 넘어가고, 집행이 끝나면 완료됩니다. 승인 전에만 수정·삭제할 수 있습니다."
+    ? "[신청 추가]에서 [여비 계산기]로 금액을 산출하고, 행을 눌러 초청장·등록 인보이스·e-티켓을 첨부합니다. 승인 전에만 수정·삭제할 수 있습니다."
     : t === "기타"
-    ? "장비(전자제품)·소모품(알파미금역점·드림디포)·학회가 아닌 모든 구매·결제는 여기에 신청합니다(구독·클라우드·수리·용역·회비·교육·인쇄·배송 등). ① [신청 추가]로 품목·금액·사유를 적습니다. ② 행을 눌러 견적서·인보이스·요금제 안내를 첨부합니다. 담당자가 승인하면 품의로 넘어가고, 집행이 끝나면 완료됩니다. 승인 전에만 수정·삭제할 수 있습니다."
-    : "① [신청 추가]로 품목·금액·사유를 적습니다. ② 행을 눌러 견적서를 첨부합니다. 담당자가 승인하면 구매 품의로 넘어가고, 집행이 끝나면 완료됩니다. 승인 전에만 수정·삭제할 수 있습니다.";
+    ? "장비·소모품·학회가 아닌 구매·결제(구독·클라우드·수리·용역·회비 등)는 여기에 신청합니다. 행을 눌러 견적서·인보이스를 첨부합니다. 승인 전에만 수정·삭제할 수 있습니다."
+    : "[신청 추가]로 신청하고, 행을 눌러 견적서를 첨부합니다. 승인 전에만 수정·삭제할 수 있습니다.";
 }
 
 // 저장 직전 (app.js 제출 처리에서 호출): 기존 행과 합치고, 구분별로 쓰지 않는 칸 정리, 학회 입력은 상세 JSON 으로. 오류 문구를 반환하면 저장 중단

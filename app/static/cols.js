@@ -53,9 +53,33 @@ function colState(kind, k, mainW) {
   for (const [w, keys] of COL_FOLD[kind]) if (mainW < w && keys.includes(k)) return { s: "stub", why: "폭 부족" };
   return { s: "show" };
 }
+// 접기 판단에 쓰는 폭: 본문 폭에서 시작해, 보이는 열 폭 합이 표 틀보다 넓으면 다음 접기 단계로 내려간다 (작업 열 밑으로 금액이 가려지지 않게)
+// 표 틀의 폭. 남는 폭을 갖는 열(_flex)은 최소 폭의 60% 까지 줄어도 된다 (그만큼은 접지 않고 넘어간다)
+function colAvail(kind) {
+  const main = document.querySelector("main"), table = document.querySelector(COL_TABLE[kind]);
+  if (!main || !table) return Infinity;
+  const cs = getComputedStyle(main);
+  return table.closest(".table-wrap")?.clientWidth || main.clientWidth - parseFloat(cs.paddingLeft) - parseFloat(cs.paddingRight);
+}
+const colSlack = kind => (COLW[kind]._min || 0) * 0.4;
+function colFitW(kind) {
+  const main = document.querySelector("main"), mainW = main?.clientWidth || 9999;
+  const table = document.querySelector(COL_TABLE[kind]); if (!table || !main) return mainW;
+  const avail = colAvail(kind) + colSlack(kind);
+  const W = COLW[kind], ths = [...table.querySelectorAll("thead th")];
+  const need = w => ths.reduce((a, h) => {
+    const k = h.dataset.col;
+    if (!k) return a + (h.classList.contains("actions") && W._actions || 0);
+    if (colState(kind, k, w).s === "stub") return a + STUB_W;
+    return a + (k === W._flex ? W._min : W[k] ?? (h.classList.contains("num") ? W._num : 0) ?? 0);
+  }, 0);
+  let w = mainW;
+  for (const t of COL_FOLD[kind].map(f => f[0]).sort((x, y) => y - x)) { if (need(w) <= avail) break; if (t <= w) w = t - 1; }
+  return w;
+}
 function applyCols(kind) {
   const table = document.querySelector(COL_TABLE[kind]); if (!table) return;
-  const mainW = document.querySelector("main")?.clientWidth || 9999;
+  const mainW = colFitW(kind);
   const W = COLW[kind];
   let min = 0, flexSeen = false;
   const th = [...table.querySelectorAll("thead th")];
@@ -74,6 +98,8 @@ function applyCols(kind) {
     h.title = stub ? `${k} (${st.why}) · 누르면 보입니다` : (h.dataset.title || "");
     table.querySelectorAll(`tbody td[data-col="${CSS.escape(k)}"], tfoot td[data-col="${CSS.escape(k)}"]`).forEach(td => td.classList.toggle("col-stub", stub));
   });
+  const avail = colAvail(kind);
+  if (min > avail && min - avail <= colSlack(kind)) min = avail;
   table.style.minWidth = min + "px";
   table.dataset.stubs = th.filter(h => h.classList.contains("col-stub")).length;
   if (typeof fixEmptySpan === "function") fixEmptySpan(table);
@@ -83,7 +109,7 @@ function colToggle(kind, k, show) {
   const p = colPrefs(kind); const hidden = new Set(p.hidden || []), shown = new Set(p.shown || []);
   if (show) { hidden.delete(k); shown.add(k); }
   else {
-    const visible = colHideable(kind).filter(x => colState(kind, x, document.querySelector("main")?.clientWidth || 9999).s === "show");
+    const visible = colHideable(kind).filter(x => colState(kind, x, colFitW(kind)).s === "show");
     if (visible.length <= 1 && visible.includes(k)) { showAlert("열은 하나 이상 보여야 합니다.", "warn"); return; }
     shown.delete(k); hidden.add(k);
   }
@@ -96,7 +122,7 @@ let COLMENU = null;
 function closeColMenu() { if (COLMENU) { COLMENU.remove(); COLMENU = null; } }
 function openColMenu(kind, k, x, y) {
   closeColMenu();
-  const stub = colState(kind, k, document.querySelector("main")?.clientWidth || 9999).s === "stub";
+  const stub = colState(kind, k, colFitW(kind)).s === "stub";
   const fixed = COL_FIXED[kind].includes(k);
   const m = document.createElement("div"); m.className = "ctx-menu"; m.setAttribute("role", "menu");
   m.innerHTML = `<div class="ctx-title">${esc(k)}</div>`
@@ -130,10 +156,10 @@ let COLPOP = null;
 function closeColPopover() { if (COLPOP) { COLPOP.remove(); COLPOP = null; } }
 function openColPopover(kind, btn) {
   closeColPopover(); closeColMenu();
-  const mainW = document.querySelector("main")?.clientWidth || 9999;
+  const mainW = colFitW(kind);
   const keys = colKeys(kind);
   const pop = document.createElement("div"); pop.className = "col-pop"; pop.setAttribute("role", "dialog"); pop.setAttribute("aria-label", "조회 열 관리");
-  pop.innerHTML = `<div class="col-pop-head"><strong>조회 열</strong><span class="toolbar-note">체크를 풀면 10px 스텁으로 남고, 머리글을 누르면 다시 보입니다</span></div>`
+  pop.innerHTML = `<div class="col-pop-head"><strong>조회 열</strong><span class="toolbar-note">숨긴 열은 머리글을 누르면 다시 보입니다</span></div>`
     + `<div class="col-pop-list">${keys.map(k => {
       const st = colState(kind, k, mainW), fixed = COL_FIXED[kind].includes(k);
       return `<label class="chk${fixed ? " fixed" : ""}"><input type="checkbox" data-k="${esc(k)}"${st.s === "show" ? " checked" : ""}${fixed ? " disabled" : ""}> ${esc(k)}${fixed ? ' <span class="muted">(고정)</span>' : st.why && st.s === "stub" ? ` <span class="muted">(${esc(st.why)})</span>` : ""}</label>`;

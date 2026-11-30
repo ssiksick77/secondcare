@@ -451,7 +451,7 @@ function renderDepositSummary() {
   const rows = Object.entries(m).sort((a, b) => a[0].localeCompare(b[0]));
   const t = rows.reduce((a, [, v]) => ({ in: a.in + v.in, out: a.out + v.out }), { in: 0, out: 0 });
   const head = `<thead><tr><th>거래처</th><th class="num amt">적립 누계</th><th class="num">사용 누계</th><th class="num">잔액</th><th>최근 거래일</th><th class="actions">작업</th></tr></thead>`;
-  const body = rows.map(([v, x]) => `<tr><td>${esc(v)}</td><td class="num amt">${fmt(x.in)}</td><td class="num">${fmt(x.out)}</td><td class="num ${x.in - x.out < 0 ? "neg" : ""}">${fmt(x.in - x.out)}</td><td>${esc(x.last)}</td><td class="actions"><button type="button" class="btn btn-sm" data-act="dep-use" data-vendor="${esc(v)}">사용 입력</button><button type="button" class="btn btn-sm" data-act="dep-add" data-vendor="${esc(v)}">적립 입력</button></td></tr>`).join("")
+  const body = rows.map(([v, x]) => `<tr><td>${esc(v)}</td><td class="num amt">${fmt(x.in)}</td><td class="num">${fmt(x.out)}</td><td class="num ${x.in - x.out < 0 ? "neg" : ""}">${fmt(x.in - x.out)}</td><td>${esc(x.last)}</td><td class="actions"><button type="button" class="btn btn-sm" data-act="dep-use" data-vendor="${esc(v)}" title="이 거래처의 적립금 사용 입력">사용</button><button type="button" class="btn btn-sm" data-act="dep-add" data-vendor="${esc(v)}" title="이 거래처의 적립 입력">적립</button></td></tr>`).join("")
     ;  // 합계 줄 없음 (2026-10-20 사용자)
   $("#deposit-summary").innerHTML = head + `<tbody>${body || '<tr><td class="empty" colspan="6">적립금 내역이 없습니다.</td></tr>'}</tbody>`;
 }

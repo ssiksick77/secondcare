@@ -20,7 +20,7 @@ const LABOR_FORMS = {
   people: () => [  // 구역: 기본 / 인적사항 / 학력 / 회계 (2026-11-06)
     { k: "_h1", type: "head", label: "기본" },
     { k: "이름", type: "text", req: true, focus: true }, { k: "사번", type: "text" }, { k: "직위", type: "select", opts: DATA.meta.positions },
-    { k: "인건비구분", label: "구분", type: "select", opts: DATA.meta.labor_kinds, req: true, hint: "확정 시 예산목 결정 · 기타는 외부인건비" },
+    { k: "인건비구분", label: "구분", type: "select", opts: DATA.meta.labor_kinds, req: true, hint: "기타는 외부인건비" },
     { k: "입사일", type: "date" }, { k: "퇴사일", type: "date", hint: "예정일도 가능" }, { k: "국가연구자번호", type: "text" },
     { k: "_h2", type: "head", label: "인적사항" },
     { k: "생년월일", type: "date" }, { k: "연락처", type: "text", hint: "000-0000-0000" }, { k: "내선", type: "text", hint: "숫자 4자리" },
@@ -152,7 +152,6 @@ function switchLedgerSub(name) {
   const un = name === "미지급";
   $("#lpanel-ledger label:has([data-filter='상태'])").hidden = un;
   $("#lpanel-ledger [data-add=labor]").textContent = un ? "미지급 추가" : "지급 추가";
-  $("#ledger-note-paid").hidden = un; $("#ledger-note-unpaid").hidden = !un;
   if (DATA) renderList("labor");
 }
 $$("#ledger-seg [role=tab]").forEach(b => b.addEventListener("click", () => switchLedgerSub(b.dataset.sub)));
@@ -233,7 +232,7 @@ function renderLaborPlan() {
   const foot = people.length ? `<tfoot><tr class="total"><td>합계</td><td></td>${tot.map((v, i) => `<td class="num${i === 0 ? " amt" : ""}">${fmt(v)}</td>`).join("")}<td class="num amt">${fmt(tot.reduce((a, b) => a + b, 0))}</td><td class="num">${fmt(all.filter(r => r["상태"] === "확정").reduce((a, r) => a + r["금액"], 0))}</td><td class="num">${fmt(all.filter(r => r["상태"] === "예정").reduce((a, r) => a + r["금액"], 0))}</td><td></td></tr></tfoot>` : "";
   $("#labor-plan").innerHTML = head + `<tbody>${body || `<tr><td class="empty" colspan="18">인원이 없습니다. [인원] 탭에서 지급 대상을 먼저 등록하세요.</td></tr>`}</tbody>` + foot;
   $("#labor-plan").closest(".table-wrap").classList.toggle("empty", !people.length);
-  $("#labor-plan-note").textContent = `${y}년 귀속월 기준 · 칸 = 예정+확정 배분 합계, 작은 글자 = 기준급여 대비 · 선급/미지급은 직전 달(${through.endsWith("-00") ? "없음" : through})까지 누적 (확정 지급 − 기준급여 발생)`;
+  $("#labor-plan-note").textContent = `${y}년 귀속월 기준 · 작은 글자 = 기준급여 대비 · 선급/미지급은 ${through.endsWith("-00") ? "아직 누적된 달 없음" : through + "까지 누적"}`;
 }
 // 계상률: 인원×귀속월, 칸 = 그 달 지급 건의 계상률 합 (100% 초과 over), 클릭하면 계획표와 같은 배분 대화상자 (2026-11-06)
 function renderLaborRate() {
@@ -252,7 +251,8 @@ function renderLaborRate() {
 function renderPrepaid() {
   const y = laborYear(), through = closedMonth();
   const rows = DATA.people.map(p => ({ p, ...prepaid(p, y, through) })).filter(x => x.opening || x.accrued || x.paid || x.adj);
-  $("#labor-prepaid-note").textContent = `${y}년 직전 달(${through.endsWith("-00") ? "없음" : through})까지 누적. 이번 달 급여는 아직 발생 전으로 보며, 이번 달 확정 지급은 선급으로 잡힙니다. 잔액 = 이월선급 + 확정 지급(지급월) − 발생(귀속월 기준급여 × 재직월) + 조정. 양수 선급, 음수 미지급.`;
+  $("#labor-prepaid-note").textContent = `${through.endsWith("-00") ? y + "년 아직 누적된 달 없음" : through + "까지 누적"} · 양수 선급, 음수 미지급`;
+  $("#labor-prepaid-note").title = "이번 달 급여는 아직 발생 전으로 봅니다. 잔액 = 이월선급 + 확정 지급(지급월) − 발생(귀속월 기준급여 × 재직월) + 조정. 양수 선급, 음수 미지급.";
   $("#labor-prepaid").innerHTML = `<thead><tr><th>이름</th><th class="num amt">이월선급</th><th class="num">발생 누계</th><th class="num">확정 지급 누계</th><th class="num">조정</th><th class="num">잔액 (선급 + / 미지급 −)</th></tr></thead><tbody>${rows.map(x => `<tr><td>${esc(x.p["이름"])}</td><td class="num amt">${fmt(x.opening)}</td><td class="num">${fmt(x.accrued)}</td><td class="num">${fmt(x.paid)}</td><td class="num">${fmt(x.adj)}</td><td class="num${x.balance < 0 ? " neg" : ""}">${fmt(x.balance)}</td></tr>`).join("") || '<tr><td class="empty" colspan="6">기준급여·지급·조정 내역이 있는 인원이 없습니다.</td></tr>'}</tbody>`;
   $("#labor-prepaid").closest(".table-wrap").classList.toggle("empty", !rows.length);
 }
@@ -305,7 +305,7 @@ function laborConfirm(row) {
   const r = DATA.labor.find(x => x._row === row); if (!r) return;
   const d = $("#dlg-pay"); $("#pay-label").textContent = `${r["지급월"]} ${r["이름"]} · ${r["지급처"]} ${fmt(r["금액"])}원`; $("#pay-date").value = today();
   const p = DATA.people.find(x => x["이름"] === r["이름"]);
-  $("#pay-note").textContent = `확정하면 집행내역에 재원 ${r["지급처"]} · ${p?.["인건비구분"] === "외부" || p?.["인건비구분"] === "기타" ? "외부인건비(공통)" : "내부인건비(공통)"} 1건이 지급일 날짜로 추가되고, 이 지급 건은 잠깁니다. 금액·지급처를 바꾸려면 '확정 취소' 뒤에 수정하세요.`;
+  $("#pay-note").textContent = `확정하면 집행내역에 재원 ${r["지급처"]} · ${p?.["인건비구분"] === "외부" || p?.["인건비구분"] === "기타" ? "외부인건비(공통)" : "내부인건비(공통)"} 1건이 추가되고 이 지급 건은 잠깁니다.`;
   d.dataset.row = row; d.showModal(); $("#pay-date").focus();
 }
 $("#dlg-pay-form").addEventListener("submit", async e => {

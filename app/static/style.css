@@ -137,6 +137,7 @@ body.side-collapsed .side-rail { border-left: 0; }
 body.side-collapsed .side-body { display: none; }
 .side-home { flex: 1; min-height: 0; display: flex; flex-direction: column; }
 .side-home .side-ph { margin: 0; line-height: 1.6; }
+@media (max-width: 1600px) { body.side-collapsed .col > main { max-width: none; } }   /* 화면이 좁으면 접었을 때 좌우 여백 없이 본문을 꽉 채운다 */
 @media (max-width: 1000px) { .side { display: none; } body.side-open .col, body.side-collapsed .col { margin-right: 0; } body.side-collapsed .col > main { max-width: none; } }
 .print-head { display: none; }
 
@@ -155,9 +156,10 @@ body:not([data-tab="exec"]) #alert.formula, body.labor-mode #alert.formula, body
 .toolbar-sum { margin-left: auto; font-weight: 700; align-self: center; white-space: nowrap; }
 .toolbar > .toolbar-note { align-self: flex-end; padding: 7px 0; }   /* 18px 줄 + 7px×2 = 32px 컨트롤 높이 */
 .toolbar > .toolbar-sum { align-self: flex-end; line-height: 32px; }
-.toolbar .btn-primary { margin-left: 6px; }
 /* 합계·CSV·추가는 한 묶음으로 오른쪽에, 좁아지면 함께 다음 줄로 */
-.toolbar-end { display: flex; align-items: flex-end; gap: 6px 12px; margin-left: auto; }
+.toolbar-end { display: flex; flex-wrap: wrap; justify-content: flex-end; align-items: flex-end; gap: 6px; margin-left: auto; }
+.toolbar-end > .toolbar-sum { margin-right: 6px; }
+#dash-note { margin: -2px 0 8px; }
 .toolbar-end > .toolbar-sum { margin-left: 0; line-height: 32px; }
 .defs { margin: 0 0 8px; line-height: 1.6; color: var(--ink-2); }
 .defs-box { margin: 0 0 8px; }
@@ -167,7 +169,7 @@ body:not([data-tab="exec"]) #alert.formula, body.labor-mode #alert.formula, body
 
 /* 하위 보기 전환 (분할 버튼): 대시보드 예산|태그, 신청 소모품 신청|주문. 툴바 맨 왼쪽, 따로 줄을 만들지 않음 */
 .subtabs { display: flex; border: 1px solid var(--rule); border-radius: var(--radius); overflow: hidden; align-self: flex-end; margin-right: 8px; }
-.subtabs button { border: 0; background: var(--bg); font: inherit; font-weight: 600; padding: 0 14px; min-height: 32px; cursor: pointer; color: var(--ink-2); }
+.subtabs button { border: 0; background: var(--bg); font: inherit; font-weight: 600; padding: 0 14px; min-height: 30px; cursor: pointer; color: var(--ink-2); }
 .subtabs button + button { border-left: 1px solid var(--rule); }
 .subtabs button[aria-selected="true"] { background: var(--ink); color: var(--bg); }
 .subtabs .tab-n { display: inline-block; min-width: 18px; margin-left: 4px; padding: 0 4px; font-size: 12px; line-height: 16px; font-weight: 600; color: var(--ink-2); border: 1px solid var(--rule); border-radius: var(--radius); background: var(--bg); text-align: center; }
@@ -177,6 +179,7 @@ body:not([data-tab="exec"]) #alert.formula, body.labor-mode #alert.formula, body
 select, input[type="text"], input[type="search"], input[type="date"], input[type="month"], input[type="number"], input[type="url"], input[type="password"], textarea {
   font: inherit; padding: 5px 8px; border: 1px solid var(--rule); border-radius: var(--radius); background: var(--bg); min-height: 32px; color: var(--ink);
 }
+input[type="date"], input[type="month"], input[type="datetime-local"] { height: 32px; }
 select:hover, input:hover, textarea:hover { border-color: var(--rule-hover); }
 select:focus, input:focus, textarea:focus { border-color: var(--primary); outline: 2px solid var(--primary); outline-offset: 0; }
 input::placeholder, textarea::placeholder { color: var(--ink-3); }
@@ -239,15 +242,16 @@ table.grid th.ctr, table.grid td.ctr { text-align: center; }
 /* 모든 괘선 표: 집행·품의 표 기준 (2026-11-30 사용자). 옅은 세로 괘선, 금액 열 왼쪽 남색 마진선 없음 (금액 칸은 굵기 600 만) */
 table.grid td.amt { font-weight: 600; }
 table.grid th, table.grid td { border-right: 1px solid var(--rule-2); }
-table.grid th:last-child, table.grid td:last-child { border-right: 0; }
+table.grid th:last-child, table.grid td:last-child, table.grid th:has(+ .actions), table.grid td:has(+ .actions) { border-right: 0; }   /* 작업 열은 자체 왼쪽 선이 있어 겹선 방지 */
 /* 예외: 증빙 목록·출장 구간 입력 표는 세로 괘선 없음 (자료 표가 아니라 파일 목록·입력 폼) */
 table.grid.evid-table th, table.grid.evid-table td, table.grid.cf-legs th, table.grid.cf-legs td { border-right: 0; }
 /* 품의 표: 집행 표와 같은 최적화 (2026-10-20 사용자). 고정 열 폭, 세로 괘선, 마진선 없음, 본문 폭에 따른 열 접기 */
 #req-table { table-layout: fixed; }
 #req-table td.wrap { max-width: none; min-width: 0; }
 /* 적립 탭 위쪽 2단: 거래처 관리 | 거래처별 적립금 잔액. 두 표 바닥을 맞추고 짧은 쪽은 28px 빈 괘선 행으로 채운다 */
-.dep-split { grid-template-columns: 1fr 1fr; align-items: stretch; margin-bottom: 8px; }
-.dep-split > div { display: flex; flex-direction: column; min-height: 0; }
+.dep-split { grid-template-columns: minmax(0, 3fr) minmax(0, 4fr); align-items: stretch; margin-bottom: 8px; container-type: inline-size; }
+@container (max-width: 1100px) { #vendor-table td:first-child, #deposit-summary td:first-child { max-width: 100px; overflow: hidden; text-overflow: ellipsis; } #deposit-summary th:nth-child(5), #deposit-summary td:nth-child(5):not(.actions) { display: none; } }
+.dep-split > div { display: flex; flex-direction: column; min-height: 0; min-width: 0; }
 .dep-split > div > .table-wrap { flex: 1; max-height: 50vh; background: var(--bg-table) repeating-linear-gradient(to bottom, transparent 0 calc(var(--row) - 1px), var(--rule-2) calc(var(--row) - 1px) var(--row)); background-clip: padding-box; }
 .dep-split > div > .table-wrap table { background: transparent; }
 .h2-row { display: flex; align-items: center; gap: 8px; min-height: 26px; }
@@ -275,7 +279,8 @@ table.grid tbody tr.row-cancel td { color: var(--ink-3); }  /* 취소 건: 흐�
 table.grid tbody tr.row-cancel td.amt { text-decoration: line-through; text-decoration-color: var(--ink-3); }
 table.grid tbody tr.row-alert:hover td { background: #F6E2E0; }
 table.grid tr.total td { font-weight: 700; background: var(--bg-table); border-top: 1px solid var(--margin); border-bottom: 3px double var(--margin); color: var(--ink); }
-table.grid tfoot tr.total td { position: sticky; bottom: 0; z-index: 2; }   /* 합계 줄은 표 스크롤 상자 바닥에 고정 (2026-10-20 사용자) */
+table.grid tfoot tr.total td { position: sticky; bottom: 0; z-index: 2; }
+table.grid tr.total td.num, :is(#exec-table, #req-table, #deposit-table, #budget-summary, #budget-table) tr.total td.num { overflow: visible; text-overflow: clip; }   /* 합계 줄은 표 스크롤 상자 바닥에 고정 (2026-10-20 사용자) */
 table.grid tfoot tr.total td.actions { z-index: 3; }
 table.grid tr.sub td { color: var(--ink-2); }
 table.grid tr.sub td.num { color: var(--ink); }
@@ -293,12 +298,11 @@ table.grid .empty { text-align: center; color: var(--ink-2); padding: 26px; heig
 table.grid tr.more-row td { text-align: center; background: var(--bg-table); }
 table.grid.compact { font-size: 12px; }
 /* 인건비 > 인원: 왼쪽 인원 목록, 오른쪽 고른 사람의 기준급여 (좁은 화면은 한 줄로).
-   각 열은 제목·안내·툴바·표 네 줄의 subgrid: 안내문 길이가 달라도 두 표의 윗선이 맞는다 */
-.people-split { display: grid; grid-template-columns: minmax(0, 3fr) minmax(0, 2fr); grid-template-rows: auto auto auto auto; gap: 0 24px; align-items: start; }
-.people-col { display: grid; grid-template-rows: subgrid; grid-row: span 4; }
+   각 열은 제목·툴바·표 세 줄의 subgrid: 두 표의 윗선이 맞는다 */
+.people-split { display: grid; grid-template-columns: minmax(0, 3fr) minmax(0, 2fr); grid-template-rows: auto auto auto; gap: 0 24px; align-items: start; }
+.people-col { display: grid; grid-template-rows: subgrid; grid-row: span 3; }
 .people-col > h2 { margin-top: 0; }
 .people-col > .toolbar { justify-content: flex-end; }
-.people-col > .toolbar .btn-primary { margin-left: 0; }
 @media (max-width: 1100px) { .people-split { grid-template-columns: minmax(0, 1fr); grid-template-rows: none; } .people-col { grid-template-rows: none; grid-row: auto; } .people-col + .people-col > h2 { margin-top: 18px; } }
 #salary-who { font-weight: 400; color: var(--ink-2); }
 #people-table tbody tr[data-row] { cursor: pointer; }
@@ -462,11 +466,12 @@ dialog.dlg-small { width: min(420px, 92vw); }
 dialog.dlg-cell { width: min(640px, 92vw); }
 dialog .fld { display: flex; flex-direction: column; gap: 4px; font-size: 12px; color: var(--ink-2); margin: 8px 0; }
 dialog .fld input, dialog .fld select { font-size: 13px; }
-.fields { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px 12px; }
+.fields { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px 12px; align-items: end; }
 .fields label { display: flex; flex-direction: column; gap: 3px; font-size: 12px; color: var(--ink-2); }
 .fields label > .lab { display: inline; }
 .fields label .req { color: var(--alert); margin-left: 2px; }
 .fields > .wide { grid-column: span 3; }
+.fields > p.toolbar-note { margin: 0; }
 .fields > .mid { grid-column: span 2; }
 .fields > .fld-head { grid-column: span 3; margin-top: 6px; padding-bottom: 2px; border-bottom: 1px solid var(--rule); font-size: 12px; font-weight: 600; color: var(--ink-2); }
 .fields > .fld-head:first-child { margin-top: 0; }
@@ -677,7 +682,8 @@ table.grid.plan td.cell:focus-visible { outline: 2px solid var(--primary); outli
 .plan-legend .lg.off { background: var(--bg-head); color: var(--ink-3); }
 .plan-legend .lg.done { box-shadow: inset 0 -2px 0 var(--ok); }
 .bulk-rows { display: flex; flex-direction: column; gap: 6px; margin-bottom: 8px; }
-.bulk-row { display: grid; grid-template-columns: 1fr 160px 90px auto; gap: 8px; align-items: center; }
+.bulk-row { display: grid; grid-template-columns: minmax(0, 1fr) 160px 90px auto; gap: 8px; align-items: center; }
+.bulk-row select, .bulk-row input { min-width: 0; width: 100%; }
 .bulk-row input { text-align: right; }
 
 /* ---------- 신청 화면 ---------- */
