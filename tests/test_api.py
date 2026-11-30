@@ -178,8 +178,10 @@ def main() -> int:
         import requests
         up = requests.post(f"{sv.base}/api/evidence/{quote(dep_no)}", data={"kind": "카드전표"}, files={"files": ("r.png", b"\x89PNG fake", "image/png")})
         upj = up.json()
-        ck("적립 증빙 업로드: 증빙관리/연도/적립금/거래처/적립번호", up.status_code == 200 and upj["folder"]["id"] == f"증빙관리/2026/적립금/검사 상사/{dep_no}", (up.status_code, upj))
-        ck("적립 증빙 파일명: 거래처_종류_금액_YYMMDD (적요 없음)", up.status_code == 200 and upj["items"][0]["파일명"] == "검사 상사_카드전표_12000_260307.png", upj.get("items"))
+        yr = sv.call("GET", "/api/year")[1]["year"]  # 폴더의 연도 = 장부 연도
+        dep_code = dep_no.split("-")[0]
+        ck("적립 증빙 업로드: SecondCare/장부연도/적립금/거래처코드/적립번호", up.status_code == 200 and upj["folder"]["id"] == f"SecondCare/{yr}/적립금/{dep_code}/{dep_no}", (up.status_code, upj))
+        ck("적립 증빙 파일명: 증빙번호_거래처_종류_금액_YYMMDD (적요 없음)", up.status_code == 200 and upj["items"][0]["파일명"] == f"{upj['items'][0]['증빙번호']}_검사 상사_카드전표_12000_260307.png", upj.get("items"))
         s, r = sv.call("GET", f"/api/evidence/{quote(dep_no)}")
         ck("적립 증빙 목록 2건", s == 200 and len(r["items"]) == 2, (s, r))
         # ---- 드라이브 이름 변경·삭제 반영: 목록 조회 때 파일명을 맞추고 없는 파일은 missing ----
@@ -195,7 +197,7 @@ def main() -> int:
         ck("지운 증빙번호 재사용", s == 200 and r.get("증빙번호") == f"{dep_no}-2", (s, r))
         # 전체 동기화: 모의 드라이브에서 파일을 지우면 그 증빙 행이 사라진다
         up3 = requests.post(f"{sv.base}/api/evidence/{quote(dep_no)}", data={"kind": "거래명세서"}, files={"files": ("c.png", b"\x89PNG c", "image/png")}).json()
-        mp = os.path.join(sv.dir, "mock", "증빙관리", "2026", "적립금", "검사 상사", dep_no, up3["items"][0]["파일명"])
+        mp = os.path.join(sv.dir, "mock", "SecondCare", yr, "적립금", dep_code, dep_no, up3["items"][0]["파일명"])
         ck("동기화 준비: 모의 파일 존재", os.path.exists(mp), mp)
         os.remove(mp)
         s, r = sv.call("POST", "/api/evidence/sync-all")
@@ -239,15 +241,15 @@ def main() -> int:
         s, r = sv.call("POST", "/api/exec", {"재원": "QA01", "예산목": "연구활동비", "원인발생일": "2026-03-08", "거래처": "검사", "금액": 4000, "적요": "이름 검사"})
         rn_row, rn_no = r.get("_row"), r.get("거래번호")
         up2 = requests.post(f"{sv.base}/api/evidence/{quote(rn_no)}", data={"kind": "영수증"}, files={"files": ("a.png", b"\x89PNG x", "image/png")}).json()
-        ck("집행 증빙 파일명: 재원_종류_금액_YYMMDD", up2["items"][0]["파일명"] == "QA01_영수증_4000_260308.png", up2.get("items"))
+        ck("집행 증빙 파일명: 증빙번호_거래처_종류_금액_YYMMDD", up2["items"][0]["파일명"] == f"{rn_no}-1_검사_영수증_4000_260308.png", up2.get("items"))
         rec = sv.rec("exec", rn_row); rec["증빙완료"] = "Y"
         s, r = sv.call("PUT", f"/api/exec/{rn_row}", {"rec": rec})
         ck("집행 증빙완료 표시 저장 (Y)", s == 200 and r.get("증빙완료") == "Y", (s, r))
         rec = sv.rec("exec", rn_row); rec["금액"] = 4500; rec["적요"] = "이름 검사 (적요 변경)"
         s, r = sv.call("PUT", f"/api/exec/{rn_row}", {"rec": rec})
         s2, ev = sv.call("GET", f"/api/evidence/{quote(rn_no)}")
-        ck("금액 수정 → 파일명 변경 + 드라이브(모의) 파일도 이동", s == 200 and r.get("_renamed") == 1 and ev["items"][0]["파일명"] == "QA01_영수증_4500_260308.png"
-           and os.path.exists(os.path.join(sv.dir, "mock", "증빙관리", "2026", "QA01", rn_no, "QA01_영수증_4500_260308.png")), (s, r.get("_renamed"), ev.get("items")))
+        ck("금액 수정 → 파일명 변경 + 드라이브(모의) 파일도 이동", s == 200 and r.get("_renamed") == 1 and ev["items"][0]["파일명"] == f"{rn_no}-1_검사_영수증_4500_260308.png"
+           and os.path.exists(os.path.join(sv.dir, "mock", "SecondCare", yr, "연구비", "QA01", rn_no, f"{rn_no}-1_검사_영수증_4500_260308.png")), (s, r.get("_renamed"), ev.get("items")))
         # ---- 증빙 교체: 같은 증빙번호, 새 파일, 옛 파일은 휴지통 ----
         ev_row, old_id = ev["items"][0]["_row"], ev["items"][0]["드라이브파일ID"]
         dup = requests.post(f"{sv.base}/api/evidence/{quote(rn_no)}", data={"row": str(ev_row)}, files={"files": ("b.png", b"\x89PNG y", "image/png")})
@@ -255,16 +257,16 @@ def main() -> int:
         rp = requests.post(f"{sv.base}/api/evidence/{quote(rn_no)}", data={"row": str(ev_row), "replace": "1"}, files={"files": ("b.png", b"\x89PNG new", "image/png")}).json()
         s2, ev2 = sv.call("GET", f"/api/evidence/{quote(rn_no)}")
         it = ev2["items"][0]
-        mock_path = os.path.join(sv.dir, "mock", "증빙관리", "2026", "QA01", rn_no, it["파일명"])
-        ck("교체: 증빙번호 유지·새 파일·목록 1건", rp.get("replaced") is True and len(ev2["items"]) == 1 and it["증빙번호"] == ev["items"][0]["증빙번호"] and it["파일명"] == "QA01_영수증_4500_260308.png"
+        mock_path = os.path.join(sv.dir, "mock", "SecondCare", yr, "연구비", "QA01", rn_no, it["파일명"])
+        ck("교체: 증빙번호 유지·새 파일·목록 1건", rp.get("replaced") is True and len(ev2["items"]) == 1 and it["증빙번호"] == ev["items"][0]["증빙번호"] and it["파일명"] == f"{rn_no}-1_검사_영수증_4500_260308.png"
            and (it["드라이브파일ID"] != old_id or open(mock_path, "rb").read() == b"\x89PNG new"), (rp, ev2.get("items")))  # 모의 드라이브는 같은 경로 = 같은 id
-        ck("교체: 옛 파일은 모의 휴지통으로 (같은 경로면 덮어씀)", old_id == it["드라이브파일ID"] or os.path.exists(os.path.join(sv.dir, "mock", "_trash", "QA01_영수증_4500_260308.png")), old_id)
+        ck("교체: 옛 파일은 모의 휴지통으로 (같은 경로면 덮어씀)", old_id == it["드라이브파일ID"] or os.path.exists(os.path.join(sv.dir, "mock", "_trash", f"{rn_no}-1_검사_영수증_4500_260308.png")), old_id)
         # ---- 증빙 복사: 다른 거래 폴더에 그 거래 기준 이름으로, 독립 항목 ----
         s, r = sv.call("POST", "/api/exec", {"재원": "QA02", "예산목": "연구활동비", "원인발생일": "2026-03-09", "거래처": "검사", "금액": 1200, "적요": "복사 대상"})
         cp_row, cp_no = r.get("_row"), r.get("거래번호")
         s, r = sv.call("POST", f"/api/evidence/{quote(rn_no)}/copy", {"row": ev_row, "targets": [cp_no, rn_no, "2026-없음-999"]})
-        ck("복사: 대상 1건 성공, 같은 거래·없는 번호는 오류", s == 200 and len(r["copied"]) == 1 and r["copied"][0]["거래번호"] == cp_no and r["copied"][0]["파일명"] == "QA02_영수증_1200_260309.png" and len(r["errors"]) == 2, (s, r))
-        ck("복사: 대상 폴더에 파일", os.path.exists(os.path.join(sv.dir, "mock", "증빙관리", "2026", "QA02", cp_no, "QA02_영수증_1200_260309.png")))
+        ck("복사: 대상 1건 성공, 같은 거래·없는 번호는 오류", s == 200 and len(r["copied"]) == 1 and r["copied"][0]["거래번호"] == cp_no and r["copied"][0]["파일명"] == f"{cp_no}-1_검사_영수증_1200_260309.png" and len(r["errors"]) == 2, (s, r))
+        ck("복사: 대상 폴더에 파일", os.path.exists(os.path.join(sv.dir, "mock", "SecondCare", yr, "연구비", "QA02", cp_no, f"{cp_no}-1_검사_영수증_1200_260309.png")))
         s2, ev3 = sv.call("GET", f"/api/evidence/{quote(cp_no)}")
         ck("복사: 대상 거래의 독립 증빙 항목 (비고에 원본 번호)", s2 == 200 and len(ev3["items"]) == 1 and ev3["items"][0]["증빙번호"] == f"{cp_no}-1" and ev3["items"][0]["비고"].startswith("복사: "), ev3.get("items"))
         rec = sv.rec("exec", rn_row); rec["비고"] = "메모만"

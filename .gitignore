@@ -11,6 +11,10 @@ app/google_client_secret.json
 app/google_oauth_client.json
 app/google_token.json
 app/google_token.expired
+app/google_token_old.json
+app/google_token_new.json
+app/drive_folders_old.json
+app/drive_move.json
 app/drive_folders.json
 app/drive_mock/
 app/backup/

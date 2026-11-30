@@ -34,7 +34,7 @@ function openEditMode(kind = "exec") {
   ED.rows = src.map(r => ({ _row: r._row, orig: r, cur: { ...r }, isNew: false, del: false, locked: ED.k.isLocked(r), err: null, bad: null }));
   ED.rows.push(newEditRow());
   ED.undo = []; ED.op = null; ED.focus = null; ED.anchor = null; ED.editing = null; ED.open = true;
-  $("#edit-note").textContent = `${src.length}건 (현재 필터 기준). 더블클릭·Enter·글자 입력으로 편집, Tab/방향키 이동, Ctrl+V 로 엑셀 붙여넣기, Ctrl+D 위 칸 채우기, Ctrl+Z 되돌리기, Ctrl+S 저장. 맨 아래 빈 행에 입력하면 새 행이 됩니다.`;
+  $("#edit-note").textContent = `${src.length}건 · Ctrl+V 엑셀 붙여넣기 · Ctrl+D 위 칸 채우기 · Ctrl+Z 되돌리기 · Ctrl+S 저장 · 맨 아래 빈 행 = 새 행`;
   renderEditGrid();
   const d = $("#dlg-edit"); d.showModal();
   focusCell(0, 2);

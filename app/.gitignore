@@ -4,5 +4,9 @@ __pycache__/
 google_client_secret.json
 google_token.json
 google_token.expired
+google_token_old.json
+google_token_new.json
+drive_folders_old.json
+drive_move.json
 drive_folders.json
 drive_mock/

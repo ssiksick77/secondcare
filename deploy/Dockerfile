@@ -12,7 +12,7 @@ COPY app/ .
 # The code keeps these paths next to main.py; point them into the volume.
 RUN rm -rf backup __pycache__ .env google_token.json google_client_secret.json drive_folders.json \
  && ln -s /data/backup backup \
- && for f in google_token.json google_client_secret.json google_oauth_client.json drive_folders.json google_token.expired; do ln -s /data/$f $f; done
+ && for f in google_token.json google_client_secret.json google_oauth_client.json drive_folders.json google_token.expired google_token_old.json google_token_new.json drive_folders_old.json drive_move.json; do ln -s /data/$f $f; done
 ENV PYTHONUNBUFFERED=1 \
     LEDGER_HOST=0.0.0.0 \
     LEDGER_PORT=8791 \
