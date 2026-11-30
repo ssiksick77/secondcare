@@ -38,3 +38,10 @@ progress.md
 ideas.md
 .claude/
 app/.impeccable/
+# 앱 빌드용 코드가 아닌 것 (검사 스크립트·문서·QA 자료·원자료): 저장소에 올리지 않음 (2026-11-30, 사용자)
+/scripts/
+/docs/
+/QA set/
+/qa/
+/rawdata/
+/ref/
