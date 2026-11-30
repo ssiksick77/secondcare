@@ -286,6 +286,8 @@ table.grid tr.sub td { color: var(--ink-2); }
 table.grid tr.sub td.num { color: var(--ink); }
 #dash-table tr.dash-paren td.num { color: var(--ink-2); }
 #dash-table td[rowspan] { vertical-align: top; font-weight: 700; color: var(--ink); }
+.table-wrap:has(#dash-table) { max-height: none; overflow: visible; margin-bottom: 20px; }   /* 대시보드 집행 현황은 페이지만 스크롤 (표 안 스크롤 없음); 머리글은 헤더·탭 줄 아래에 고정 */
+#dash-table th { top: 92px; }   /* = .top 52px + .tabs 40px */
 #dash-table, #tag-month { table-layout: fixed; }   /* 열 너비 = colgroup 고정값, 내용·빈 열과 무관 */
 #dash-table th, #tag-month th, #tag-month td { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 table.grid td.neg, table.grid tr.total td.neg, table.grid tr.sub td.num.neg { color: var(--alert); font-weight: 700; }
