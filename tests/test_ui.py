@@ -216,6 +216,19 @@ def main() -> int:
         pg.evaluate("switchTab('budget'); FILTERS.budget = {'재원': 'QA01'}; renderList('budget')"); pg.wait_for_timeout(400)
         ck("예산 변경 내역: 재원·내부인건비·연구개발부담비 열 없음", pg.evaluate("(()=>{const ks=[...document.querySelectorAll('#budget-table thead th')].map(h=>h.dataset.col); return !ks.includes('재원') && !ks.includes('내부인건비(공통)') && !ks.includes('연구개발부담비')})()"))
         pg.evaluate("switchTab('dash'); renderDashboard()"); pg.wait_for_timeout(400)
+        # 합계 일치: 요약 문장 = 표 합계 블록 = CSV = 인쇄 보고서 (숨긴 예산목도 합계에 포함)
+        tot = pg.evaluate("""(()=>{const n=s=>s==null?null:Number(String(s).replace(/[^0-9-]/g,''));
+          const note=document.querySelector('#dash-note').textContent;
+          const rows=[...document.querySelectorAll('#dash-table tbody tr')]; const i=rows.findIndex(r=>r.cells[0].textContent.trim()==='합계');
+          const last=r=>r.cells[r.cells.length-1].textContent;
+          const csv=k=>{const r=DASH_ROWS.find(r=>r[0]==='합계'&&r[1]===k); return r?r[r.length-1]:null;};
+          const rep=reportHtml();
+          return {note_b:n((note.match(/예산현액 ([0-9,]+)/)||[])[1]), note_a:n((note.match(/가용잔액 (-?[0-9,]+)/)||[])[1]),
+            tbl_b:i<0?null:n(last(rows[i])), tbl_a:i<0?null:n(last(rows[i+3])), csv_b:csv('예산현액'), csv_a:csv('가용잔액'),
+            rep_b:n((rep.match(/예산현액 ([0-9,]+)원/)||[])[1]), rep_a:n((rep.match(/가용잔액 (-?[0-9,]+)원/)||[])[1]),
+            kpi_b:n((rep.match(/<tr class="total"><th>합계<\/th><td class="num">([0-9,]+)</)||[])[1])};})()""")
+        ck(f"대시보드: 합계 일치 (요약·표·CSV·인쇄) {tot}", tot["note_b"] and len({tot["note_b"], tot["tbl_b"], tot["csv_b"], tot["rep_b"], tot["kpi_b"]}) == 1
+           and len({tot["note_a"], tot["tbl_a"], tot["csv_a"], tot["rep_a"]}) == 1)
         pg.click("[data-cols=dash]"); pg.wait_for_timeout(300)
         ck("대시보드 열 관리: 재원·항목 고정, 내부인건비 없음", pg.evaluate("(()=>{const i=[...document.querySelectorAll('.col-pop input')]; return i.find(x=>x.dataset.k==='재원').disabled && i.find(x=>x.dataset.k==='항목').disabled && !i.some(x=>x.dataset.k==='내부인건비(공통)')})()"))
         pg.click(".col-pop input[data-k='발생이자']"); pg.wait_for_timeout(300)

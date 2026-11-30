@@ -578,11 +578,11 @@ function renderDashboard() {
   $("#dash-note").innerHTML = esc((year ? (month ? `${year}년 1월~${parseInt(month)}월 누계 · ` : `${year}년 · `) : "전체 기간 · ") + `예산현액 ${fmt(tot.b)} · 집행 ${fmt(tot.s)}${month ? ` (${parseInt(month)}월 ${fmt(tot.sm)})` : ""} · 집행률 ${tot.b ? pct(tot.sa / tot.b) : "-"} · ${tot.p || reqs.length || laborPlan.length ? `예정 ${fmt(tot.p)} (품의 ${reqs.length}건 · 인건비 ${laborPlan.length}건) · ` : ""}가용잔액 ${tot.b ? fmt(tot.b - tot.sa - tot.p) : "예산 미입력"} · 미승인 ${unpaid}건`)
     + (untrackedFunds.length ? ` · <span class="muted" title="재원 탭에서 '잔액 미관리'로 표시한 재원: 재원 출처로만 쓰고 예산·잔액 집계에 넣지 않음">잔액 미관리 재원 ${untrackedFunds.length}곳 (${untrackedFunds.join(", ")})</span>` : "")
     + (excluded.length ? ` · <button type="button" class="link" data-act="show-excluded" title="재원 목록에 없는 지급처(외부 인건비 등)나 예산목 목록 밖의 집행. 집행내역·태그 집계에는 포함되지만 예산 집계에서는 제외">집계 제외 ${excluded.length}건 ${fmt(exAmt)}원</button>` : "");
-  $("#dash-defs").innerHTML = `칸의 큰 숫자 = 가용잔액 = 예산현액 − 집행(파일 전체) − 예정(날짜 무관, 선택한 재원 합산) · 예정 = 대기 품의 + 인건비 예정 지급(지급처가 재원, 인건비구분이 예산목) · 막대 = 집행률(회색은 예정) · 예산현액 = 재원별 이월+당초+변경 합계 · 집행액 줄만 연도 필터(원인발생일, 헤더의 연도) 적용 · 잔액 = 예산현액 − 집행(전체) · 미승인 = 지출완료일 없는 집행 건 · 공금 재원은 예산목 구분 없이 입금 합계 − 집행으로 잔액 한 줄`;
+  $("#dash-defs").innerHTML = `칸의 큰 숫자 = 가용잔액 = 예산현액 − 집행(파일 전체) − 예정(날짜 무관, 선택한 재원 합산) · 예정 = 대기 품의 + 인건비 예정 지급(지급처가 재원, 인건비구분이 예산목) · 막대 = 집행률(회색은 예정) · 예산현액 = 재원별 이월+당초+변경 합계 · 집행액 줄만 연도 필터(원인발생일, 헤더의 연도) 적용 · 잔액 = 예산현액 − 집행(전체) · 미승인 = 지출완료일 없는 집행 건 · 공금 재원은 예산목 구분 없이 입금 합계 − 집행으로 잔액 한 줄 · 표의 합계 열 = 전체 예산목 (열이 없는 내부인건비·연구개발부담비 포함)`;
 
   // 표: 재원(행) × 예산목(열) + 합계 열. 재원마다 4줄 = 예산현액 / (집행액) / (예정액 = 대기 품의 + 인건비 예정) / 가용잔액(이중실선). 집행액은 연·월 필터(월이면 연초~해당 월 누계), 가용잔액은 파일 전체 기준
   const useItems = items.filter(i => i !== "내부인건비(공통)" && i !== "연구개발부담비");  // 값이 없는 예산목 열도 같은 폭으로 둔다; 내부인건비·연구개발부담비는 숨김 (2026-10-20 사용자). 합계 열은 전체 예산목 기준
-  const th = `<thead><tr><th data-col="재원">재원</th><th data-col="항목">항목</th>${useItems.map(i => `<th class="num" data-col="${esc(i)}">${esc(i)}</th>`).join("")}<th class="num amt" data-col="합계">합계</th></tr></thead>`;
+  const th = `<thead><tr><th data-col="재원">재원</th><th data-col="항목">항목</th>${useItems.map(i => `<th class="num" data-col="${esc(i)}">${esc(i)}</th>`).join("")}<th class="num amt" data-col="합계" title="전체 예산목 합계 (숨긴 내부인건비·연구개발부담비 포함)">합계</th></tr></thead>`;
   const execLabel = month ? `집행액 (1~${parseInt(month)}월)` : "집행액";
   const KINDS = [["예산현액", c => c.b, ""], [execLabel, c => c.s, "paren"], ["예정액", c => c.p, "paren plan"], ["가용잔액", c => c.b ? c.b - c.sa - c.p : null, "avail"]];
   const cellTxt = (v, k) => v == null ? '<span class="muted" title="예산 미입력">-</span>' : k === "paren" || k === "paren plan" ? `(${fmt(v)})` : fmt(v);
@@ -599,14 +599,13 @@ function renderDashboard() {
   });
   funds.forEach(f => {
     const ft = cell(); let any = false;
-    useItems.forEach(i => { const c = m[f][i]; if (c.b || c.sa || c.p) any = true; add(ft, c); });
+    items.forEach(i => { const c = m[f][i]; if (c.b || c.sa || c.p) any = true; add(ft, c); });  // 합계 열 = 전체 예산목 (숨긴 열 포함): 요약 문장·CSV·인쇄와 같은 값
     if (!any) return;
     body += block(f, useItems.map(i => { const c = m[f][i]; return (c.b || c.sa || c.p) ? c : null; }), ft);
   });
   if (funds.length > 1 || poolFunds.length) {  // 전체 합계 블록
-    const gt = cell(); const cols = useItems.map(i => { const c = cell(); funds.forEach(f => add(c, m[f][i])); add(gt, c); return c; });
-    poolFunds.forEach(f => add(gt, pm[f]));
-    if (gt.b || gt.sa || gt.p) body += block("합계", cols, gt);
+    const cols = useItems.map(i => { const c = cell(); funds.forEach(f => add(c, m[f][i])); return c; });
+    if (tot.b || tot.sa || tot.p) body += block("합계", cols, tot);  // tot = 전체 예산목 + 공금 (요약 문장과 같은 셀)
   }
   DASH_COLS = ["재원", "항목", ...useItems, "합계"];
   $("#dash-table").closest(".table-wrap").classList.toggle("empty", !body);
@@ -2635,7 +2634,7 @@ function reportHtml() {
   const cellAdd = (t, c) => { t.b += c.b; t.s += c.s; t.sa += c.sa; t.p += c.p; };
   const mk = () => ({ b: 0, s: 0, sa: 0, p: 0 });
   // KPI 요약: 예산목 10개(연구개발부담비 제외) + 공금 잔액 + MSRI
-  const kpiRows = D.items.filter(i => i !== "연구개발부담비").map(i => { const c = mk(); D.funds.forEach(f => cellAdd(c, D.m[f][i])); return [i, c]; });
+  const kpiRows = D.items.map(i => { const c = mk(); D.funds.forEach(f => cellAdd(c, D.m[f][i])); return [i, c]; }).filter(([i, c]) => i !== "연구개발부담비" || c.b || c.sa || c.p);  // 연구개발부담비는 값이 있을 때만 (합계 = 줄의 합 = 화면 합계)
   const pool = mk(); D.poolFunds.forEach(f => cellAdd(pool, D.pm[f])); kpiRows.push(["공금 잔액", D.poolFunds.length ? pool : null]);
   const kpiTot = mk(); kpiRows.forEach(([, c]) => c && cellAdd(kpiTot, c));
   const kpiLine = ([label, c]) => c ? `<tr><th>${esc(label)}</th><td class="num">${n(c.b)}</td><td class="num">${n(c.s)}</td><td class="num">${n(c.p)}</td><td class="num${neg(c.b ? c.b - c.sa - c.p : null)}">${c.b ? fmt(c.b - c.sa - c.p) : "-"}</td><td class="num">${pct(c.b ? c.sa / c.b : null)}</td></tr>`
